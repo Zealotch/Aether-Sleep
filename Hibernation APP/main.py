@@ -7,6 +7,7 @@ import time
 import threading
 from datetime import datetime, timedelta
 import ctypes
+from ctypes import wintypes
 from PIL import Image
 import pystray
 from winotify import Notification, audio
@@ -15,7 +16,128 @@ import psutil
 import urllib.request
 import urllib.error
 
-# --- GPU Monitoring (via nvidia-smi with WMI fallback) ---
+# --- GPU Monitoring (via Windows PDH Performance Counters with nvidia-smi / WMI fallback) ---
+class WindowsPDHGPUMonitor:
+    """Accurately reads GPU Engine utilization matching Windows Task Manager via pdh.dll."""
+    def __init__(self):
+        self.pdh = getattr(ctypes, "windll", None) and getattr(ctypes.windll, "pdh", None)
+        self.hQuery = wintypes.HANDLE()
+        self.hCounter = wintypes.HANDLE()
+        self.initialized = False
+        self.last_collect = 0.0
+        self.cached_val = 0.0
+        if self.pdh:
+            self._init_pdh()
+
+    def _init_pdh(self):
+        try:
+            res = self.pdh.PdhOpenQueryW(None, 0, ctypes.byref(self.hQuery))
+            if res != 0:
+                return
+            res = self.pdh.PdhAddEnglishCounterW(self.hQuery, r"\GPU Engine(*)\Utilization Percentage", 0, ctypes.byref(self.hCounter))
+            if res != 0:
+                self.pdh.PdhCloseQuery(self.hQuery)
+                return
+            self.pdh.PdhCollectQueryData(self.hQuery)
+            time.sleep(0.05)
+            self.last_collect = 0.0
+            self.initialized = True
+        except Exception:
+            self.initialized = False
+
+    def get_load(self):
+        if not self.initialized:
+            return None
+        now = time.monotonic()
+        if now - self.last_collect < 0.5:
+            return self.cached_val
+
+        self.last_collect = now
+        res = self.pdh.PdhCollectQueryData(self.hQuery)
+        if res != 0:
+            return self.cached_val
+
+        PDH_FMT_DOUBLE = 0x00000200
+        buf_size = wintypes.DWORD(0)
+        item_count = wintypes.DWORD(0)
+        self.pdh.PdhGetFormattedCounterArrayW(self.hCounter, PDH_FMT_DOUBLE, ctypes.byref(buf_size), ctypes.byref(item_count), None)
+        if buf_size.value == 0:
+            self.cached_val = 0.0
+            return 0.0
+
+        buf = (ctypes.c_byte * buf_size.value)()
+        res = self.pdh.PdhGetFormattedCounterArrayW(self.hCounter, PDH_FMT_DOUBLE, ctypes.byref(buf_size), ctypes.byref(item_count), ctypes.cast(buf, ctypes.c_void_p))
+        if res != 0:
+            return self.cached_val
+
+        class _PDH_FMT_COUNTERVALUE(ctypes.Structure):
+            class _VALUE(ctypes.Union):
+                _fields_ = [
+                    ('longValue', ctypes.c_long),
+                    ('doubleValue', ctypes.c_double),
+                    ('strValue', wintypes.LPCWSTR),
+                    ('data', ctypes.c_byte * 8)
+                ]
+            _fields_ = [('CStatus', wintypes.DWORD), ('data', _VALUE)]
+
+        class _PDH_FMT_COUNTERVALUE_ITEM_W(ctypes.Structure):
+            _fields_ = [('szName', wintypes.LPWSTR), ('FmtValue', _PDH_FMT_COUNTERVALUE)]
+
+        items = ctypes.cast(buf, ctypes.POINTER(_PDH_FMT_COUNTERVALUE_ITEM_W))
+
+        # Windows Task Manager GPU calculation:
+        # 1. Sum engine utilization across processes for each physical engine instance on each adapter.
+        # 2. Adapter utilization = max utilization of any engine on that adapter (busiest engine).
+        # 3. Overall GPU utilization = max utilization across all GPU adapters.
+        adapter_engines = {}
+        for i in range(item_count.value):
+            item = items[i]
+            if item.FmtValue.CStatus != 0:
+                continue
+            val = item.FmtValue.data.doubleValue
+            if val < 0.05:
+                continue
+            name = item.szName
+            if not name:
+                continue
+            parts = name.split('_')
+            try:
+                l_idx = parts.index('luid') + 1
+                luid = parts[l_idx] + '_' + parts[l_idx + 1]
+                phys_idx = parts.index('phys') + 1
+                eng_idx = parts.index('eng') + 1
+                eng_type_idx = parts.index('engtype') + 1
+                eng_key = parts[phys_idx] + '_' + parts[eng_idx] + '_' + parts[eng_type_idx]
+                
+                adapter_engines.setdefault(luid, {}).setdefault(eng_key, 0.0)
+                adapter_engines[luid][eng_key] += val
+            except Exception:
+                continue
+
+        if not adapter_engines:
+            self.cached_val = 0.0
+            return 0.0
+
+        max_gpu_load = 0.0
+        for luid, engines in adapter_engines.items():
+            if engines:
+                busiest_engine_val = max(engines.values())
+                adapter_val = min(100.0, busiest_engine_val)
+                if adapter_val > max_gpu_load:
+                    max_gpu_load = adapter_val
+
+        self.cached_val = round(max_gpu_load, 1)
+        return self.cached_val
+
+    def close(self):
+        if self.initialized and self.hQuery and self.pdh:
+            try:
+                self.pdh.PdhCloseQuery(self.hQuery)
+            except Exception:
+                pass
+            self.initialized = False
+
+_gpu_pdh_monitor = None
 _gpu_load_cache = 0.0
 _gpu_last_read = 0.0
 _has_nvidia_smi = None
@@ -66,14 +188,27 @@ def _read_gpu_load_wmi():
     return None
 
 def get_gpu_load():
-    """Return GPU load% (0-100). Uses 1.5-second cache to avoid subprocess overhead."""
-    global _gpu_load_cache, _gpu_last_read
+    """Return GPU load% (0-100) synchronized with Windows Task Manager."""
+    global _gpu_pdh_monitor, _gpu_load_cache, _gpu_last_read
     now = time.monotonic()
-    if now - _gpu_last_read < 1.5:
+    if now - _gpu_last_read < 0.5:
         return _gpu_load_cache
-    val = _read_gpu_load_nvidia()
+
+    if _gpu_pdh_monitor is None:
+        try:
+            _gpu_pdh_monitor = WindowsPDHGPUMonitor()
+        except Exception:
+            _gpu_pdh_monitor = False
+
+    val = None
+    if _gpu_pdh_monitor and _gpu_pdh_monitor.initialized:
+        val = _gpu_pdh_monitor.get_load()
+
+    if val is None:
+        val = _read_gpu_load_nvidia()
     if val is None:
         val = _read_gpu_load_wmi()
+
     if val is not None:
         _gpu_load_cache = val
         _gpu_last_read = now
@@ -612,6 +747,7 @@ def background_timer_loop():
     non_idle_seconds = 0
     last_net_io = psutil.net_io_counters()
     cpu_history = []
+    gpu_history = []
     
     # Prime psutil CPU measurement — first call always returns 0.0 without an interval.
     # Calling it once here ensures subsequent interval=None calls return valid data.
@@ -737,7 +873,14 @@ def background_timer_loop():
                         if current_val < thresh:
                             is_idle = True
                     elif stype == "gpu":
-                        current_val = get_gpu_load()
+                        raw_gpu = get_gpu_load()
+                        if raw_gpu is not None:
+                            gpu_history.append(raw_gpu)
+                            if len(gpu_history) > 3:
+                                gpu_history.pop(0)
+                            current_val = sum(gpu_history) / len(gpu_history)
+                        else:
+                            current_val = 0.0
                         if current_val < thresh:
                             is_idle = True
                     elif stype == "network":
@@ -796,6 +939,7 @@ def background_timer_loop():
                 consecutive_idle_seconds = 0
                 non_idle_seconds = 0
                 cpu_history.clear()
+                gpu_history.clear()
                 fade_started = False
                 
         except Exception as e:
