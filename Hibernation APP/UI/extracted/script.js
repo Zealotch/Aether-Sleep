@@ -836,7 +836,30 @@ let countdownInterval;
                 // Process autocomplete logic
                 if (selectId === 'smart-type') {
                     const thresholdInput = document.getElementById('smart-threshold');
-                    thresholdInput.placeholder = "Nilai batas...";
+                    const targetLabel = document.getElementById('smart-target-label');
+                    const helperText = document.getElementById('smart-helper-text');
+                    
+                    if (val === 'network') {
+                        targetLabel.innerText = "Batas:";
+                        thresholdInput.placeholder = "50";
+                        if (!thresholdInput.value || ['15', '20'].includes(thresholdInput.value)) thresholdInput.value = '50';
+                        if (helperText) helperText.innerText = "Memicu saat traffic download/upload < batas ini secara stabil.";
+                    } else if (val === 'cpu') {
+                        targetLabel.innerText = "Batas (%):";
+                        thresholdInput.placeholder = "15";
+                        if (!thresholdInput.value || ['50', '20'].includes(thresholdInput.value)) thresholdInput.value = '15';
+                        if (helperText) helperText.innerText = "Memicu saat penggunaan CPU stabil di bawah batas ini.";
+                    } else if (val === 'gpu') {
+                        targetLabel.innerText = "Batas (%):";
+                        thresholdInput.placeholder = "15";
+                        if (!thresholdInput.value || ['50', '20'].includes(thresholdInput.value)) thresholdInput.value = '15';
+                        if (helperText) helperText.innerText = "Memicu saat proses render/tugas GPU selesai (penggunaan < batas).";
+                    } else if (val === 'battery') {
+                        targetLabel.innerText = "Batas (%):";
+                        thresholdInput.placeholder = "20";
+                        if (!thresholdInput.value || ['50', '15'].includes(thresholdInput.value)) thresholdInput.value = '20';
+                        if (helperText) helperText.innerText = "Memicu saat laptop menggunakan baterai dan kapasitas < batas ini.";
+                    }
                 }
                 
                 // Trigger change event manually
@@ -883,10 +906,40 @@ let countdownInterval;
                     startBtn.innerText = `Start ${selectedAction.charAt(0).toUpperCase() + selectedAction.slice(1)}`;
                     statusLabel.innerText = "READY";
                     pulseRing.classList.remove('animate-pulse');
+                    ring.style.strokeDashoffset = 0;
+                    ring.classList.add('opacity-30');
+                    ring.classList.remove('glow-active');
+                    displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                    displayTimer.classList.add('text-[64px]', 'tracking-tighter');
                     setInputsDisabled(false);
                     setDuration(currentMinutes); 
                     document.title = "Power Timer - Aether Sleep";
                 }
+            } else if (state.status === "running" && state.mode === "smart" && state.smart_data) {
+                const sd = state.smart_data;
+                const unit = sd.type === 'network' ? 'KB/s' : '%';
+                
+                // Display current value in main timer ring
+                displayTimer.innerText = `${sd.current_value}${unit}`;
+                displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
+                displayTimer.classList.add('text-[36px]', 'tracking-normal');
+                
+                const idleM = Math.floor(sd.consecutive_idle / 60);
+                const idleS = Math.floor(sd.consecutive_idle % 60);
+                const durM = Math.floor(sd.duration / 60);
+                const durS = Math.floor(sd.duration % 60);
+                const timeStr = `${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')} / ${String(durM).padStart(2, '0')}:${String(durS).padStart(2, '0')}`;
+                
+                if (sd.is_idle) {
+                    statusLabel.innerText = `IDLE: ${timeStr}`;
+                } else {
+                    statusLabel.innerText = `BUSY (>${sd.threshold}${unit}) | RESET: ${timeStr}`;
+                }
+                
+                // Progress ring fills up based on idle time towards target duration
+                const pct = sd.duration > 0 ? Math.min(1.0, sd.consecutive_idle / sd.duration) : 0;
+                ring.style.strokeDashoffset = 880 - (880 * pct);
+                document.title = `${sd.current_value}${unit} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
             }
             // If running, we let the local countdownInterval handle the smooth UI updates
         } catch (e) {

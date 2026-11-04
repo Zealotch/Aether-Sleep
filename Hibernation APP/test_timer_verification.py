@@ -104,5 +104,35 @@ time.sleep(2.0)
 assert len(actions_executed) == 1, f"FAIL: Action re-triggered on next loop: {actions_executed}"
 print("   PASS: Action was not re-triggered on subsequent loop iterations.")
 
+# Test 5: Smart Monitoring for CPU & GPU
+print("5. Testing Smart Monitoring (CPU & GPU):")
+# Schedule smart trigger for CPU < 99% for 2 seconds
+actions_executed.clear()
+main.schedule(0, action="sleep", prevent=True, mode="smart", smart_type="cpu", smart_threshold=99, smart_duration=0.0333) # 2 seconds
+time.sleep(3.5)
+assert len(actions_executed) == 1, f"FAIL: CPU Smart trigger did not execute! Actions: {actions_executed}"
+print("   PASS: CPU Smart Trigger executed successfully.")
+
+# Schedule smart trigger for GPU (use threshold > current load so it triggers for test)
+actions_executed.clear()
+gpu_load = main.get_gpu_load()
+print(f"   Current GPU Load: {gpu_load}%")
+assert gpu_load is not None, "FAIL: GPU load could not be read"
+test_gpu_thresh = max(99, int(gpu_load) + 5)
+main.schedule(0, action="sleep", prevent=True, mode="smart", smart_type="gpu", smart_threshold=test_gpu_thresh, smart_duration=0.0333) # 2 seconds
+time.sleep(3.5)
+assert len(actions_executed) == 1, f"FAIL: GPU Smart trigger did not execute! Actions: {actions_executed}"
+print("   PASS: GPU Smart Trigger executed successfully.")
+
+# Test state telemetry
+main.schedule(0, action="sleep", prevent=True, mode="smart", smart_type="cpu", smart_threshold=5, smart_duration=60)
+time.sleep(1.5)
+curr_state = main.get_current_state()
+assert curr_state.get("mode") == "smart"
+assert curr_state.get("smart_data") is not None
+assert "current_value" in curr_state["smart_data"]
+print(f"   PASS: Live smart telemetry active: {curr_state['smart_data']}")
+main.cancel()
+
 print("\n=== ALL COMPREHENSIVE TESTS PASSED! ===")
 sys.exit(0)

@@ -15,6 +15,71 @@ import psutil
 import urllib.request
 import urllib.error
 
+# --- GPU Monitoring (via nvidia-smi with WMI fallback) ---
+_gpu_load_cache = 0.0
+_gpu_last_read = 0.0
+_has_nvidia_smi = None
+
+def _read_gpu_load_nvidia():
+    """Read GPU load% from nvidia-smi (fast, ~0.08s)."""
+    global _has_nvidia_smi
+    if _has_nvidia_smi is False:
+        return None
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=1.5,
+            creationflags=subprocess.CREATE_NO_WINDOW
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            _has_nvidia_smi = True
+            lines = res.stdout.strip().splitlines()
+            vals = [float(l.strip()) for l in lines if l.strip().isdigit()]
+            if vals:
+                return max(vals)
+    except Exception:
+        _has_nvidia_smi = False
+    return None
+
+def _read_gpu_load_wmi():
+    """Read GPU load% from WMI fallback. Returns float 0-100 or None on failure."""
+    try:
+        result = subprocess.run(
+            ["wmic", "path", "Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine",
+             "get", "UtilizationPercentage", "/format:csv"],
+            capture_output=True, text=True, timeout=3,
+            creationflags=subprocess.CREATE_NO_WINDOW
+        )
+        vals = []
+        for line in result.stdout.strip().splitlines():
+            parts = line.strip().split(',')
+            if len(parts) >= 2:
+                try:
+                    v = float(parts[-1])
+                    vals.append(v)
+                except ValueError:
+                    pass
+        if vals:
+            return max(vals)
+    except Exception:
+        pass
+    return None
+
+def get_gpu_load():
+    """Return GPU load% (0-100). Uses 1.5-second cache to avoid subprocess overhead."""
+    global _gpu_load_cache, _gpu_last_read
+    now = time.monotonic()
+    if now - _gpu_last_read < 1.5:
+        return _gpu_load_cache
+    val = _read_gpu_load_nvidia()
+    if val is None:
+        val = _read_gpu_load_wmi()
+    if val is not None:
+        _gpu_load_cache = val
+        _gpu_last_read = now
+        return val
+    return _gpu_load_cache
+
 def send_discord_message(webhook_url, message):
     if not webhook_url or not webhook_url.startswith("http"):
         return
@@ -50,6 +115,9 @@ class SchedulerState:
         self.notified_1min = False
         self.smart_trigger_config = {}
         self.extra_config = {}
+        self.smart_current_value = 0.0
+        self.smart_consecutive_idle = 0
+        self.smart_is_idle = False
 
 state = SchedulerState()
 state_lock = threading.Lock()
@@ -172,6 +240,18 @@ def parse_wake_time(time_str):
 
 # Eel API Functions
 @eel.expose
+def get_system_caps():
+    """Returns system capabilities: GPU availability, battery availability."""
+    gpu_load = get_gpu_load()
+    battery = psutil.sensors_battery()
+    return {
+        "gpu_available": gpu_load is not None,
+        "battery_available": battery is not None,
+        "current_gpu": round(gpu_load, 1) if gpu_load is not None else None,
+        "current_cpu": round(psutil.cpu_percent(interval=None), 1)
+    }
+
+@eel.expose
 def set_topmost(topmost):
     try:
         import ctypes.wintypes
@@ -203,7 +283,15 @@ def get_current_state():
             "mode": state.current_mode,
             "action": state.current_action,
             "remaining_seconds": diff,
-            "target_time": state.target_time.isoformat() if state.target_time else None
+            "target_time": state.target_time.isoformat() if state.target_time else None,
+            "smart_data": {
+                "type": state.smart_trigger_config.get("type", "unknown"),
+                "threshold": state.smart_trigger_config.get("threshold", 0),
+                "duration": state.smart_trigger_config.get("duration", 0),
+                "current_value": round(state.smart_current_value, 1),
+                "consecutive_idle": state.smart_consecutive_idle,
+                "is_idle": state.smart_is_idle
+            } if state.current_mode == "smart" else None
         }
 
 @eel.expose
@@ -523,6 +611,11 @@ def background_timer_loop():
     consecutive_idle_seconds = 0
     non_idle_seconds = 0
     last_net_io = psutil.net_io_counters()
+    cpu_history = []
+    
+    # Prime psutil CPU measurement — first call always returns 0.0 without an interval.
+    # Calling it once here ensures subsequent interval=None calls return valid data.
+    psutil.cpu_percent(interval=0.1)
     
     fade_started = False
     fade_start_time = None
@@ -628,35 +721,40 @@ def background_timer_loop():
                 
                 elif current_mode == "smart":
                     stype = smart_config.get("type", "unknown")
-                    if tray_icon_instance:
-                        new_title = f"SMART: Monitoring {stype.capitalize()}"
-                        if tray_icon_instance.title != new_title:
-                            tray_icon_instance.title = new_title
-                            
-                    thresh = smart_config.get("threshold")
-                    dur = smart_config.get("duration", 300)
+                    thresh = float(smart_config.get("threshold", 15))
+                    dur = float(smart_config.get("duration", 300))
                     
                     is_idle = False
+                    current_val = 0.0
                     
                     if stype == "cpu":
-                        cpu_percent = psutil.cpu_percent(interval=None)
-                        if cpu_percent < float(thresh):
+                        # Smooth CPU across 3 samples to avoid instant blips resetting the timer
+                        raw_cpu = psutil.cpu_percent(interval=None)
+                        cpu_history.append(raw_cpu)
+                        if len(cpu_history) > 3:
+                            cpu_history.pop(0)
+                        current_val = sum(cpu_history) / len(cpu_history)
+                        if current_val < thresh:
+                            is_idle = True
+                    elif stype == "gpu":
+                        current_val = get_gpu_load()
+                        if current_val < thresh:
                             is_idle = True
                     elif stype == "network":
                         current_net_io = psutil.net_io_counters()
-                        # Calculate bytes per second (since loop is ~1s)
                         bytes_recv = current_net_io.bytes_recv - last_net_io.bytes_recv
                         bytes_sent = current_net_io.bytes_sent - last_net_io.bytes_sent
                         last_net_io = current_net_io
-                        
                         total_kbps = (bytes_recv + bytes_sent) / 1024.0
-                        if total_kbps < float(thresh):
+                        current_val = total_kbps
+                        if current_val < thresh:
                             is_idle = True
                     elif stype == "battery":
                         battery = psutil.sensors_battery()
+                        current_val = float(battery.percent) if battery else 100.0
                         if battery:
-                            # Trigger if not plugged in AND percentage is below threshold
-                            if not battery.power_plugged and battery.percent <= float(thresh):
+                            # Trigger if NOT plugged in AND percentage is below threshold
+                            if not battery.power_plugged and current_val <= thresh:
                                 is_idle = True
                     
                     if is_idle:
@@ -669,14 +767,35 @@ def background_timer_loop():
                         # Tolerance of 5 seconds spike before completely resetting
                         if non_idle_seconds > 5:
                             consecutive_idle_seconds = 0
+                    
+                    # Store live telemetry for UI poller
+                    with state_lock:
+                        state.smart_current_value = current_val
+                        state.smart_consecutive_idle = consecutive_idle_seconds
+                        state.smart_is_idle = is_idle
+
+                    if tray_icon_instance:
+                        idle_m = consecutive_idle_seconds // 60
+                        idle_s = consecutive_idle_seconds % 60
+                        dur_m = int(dur) // 60
+                        dur_s = int(dur) % 60
+                        unit = "KB/s" if stype == "network" else "%"
+                        tag = "IDLE" if is_idle else "BUSY"
+                        new_title = f"{stype.upper()} {int(current_val)}{unit} [{tag}] {idle_m:02d}:{idle_s:02d}/{dur_m:02d}:{dur_s:02d}"
+                        if tray_icon_instance.title != new_title:
+                            tray_icon_instance.title = new_title
             
             # Reset flags if cancelled
             if not is_scheduled:
                 with state_lock:
                     state.notified_5min = False
                     state.notified_1min = False
+                    state.smart_current_value = 0.0
+                    state.smart_consecutive_idle = 0
+                    state.smart_is_idle = False
                 consecutive_idle_seconds = 0
                 non_idle_seconds = 0
+                cpu_history.clear()
                 fade_started = False
                 
         except Exception as e:

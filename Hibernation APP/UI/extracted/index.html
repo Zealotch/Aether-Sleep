@@ -228,6 +228,8 @@
                 <div class="custom-select-options shadow-lg">
                     <div class="custom-select-option selected" data-value="hibernate_timer">Hibernate (Timer)</div>
                     <div class="custom-select-option" data-value="hibernate_smart">Hibernate (Smart Trigger)</div>
+                    <div class="custom-select-option" data-value="sleep_timer">Sleep (Timer)</div>
+                    <div class="custom-select-option" data-value="sleep_smart">Sleep (Smart Trigger)</div>
                     <div class="custom-select-option" data-value="shutdown_timer">Shutdown (Timer)</div>
                     <div class="custom-select-option" data-value="shutdown_smart">Shutdown (Smart Trigger)</div>
                 </div>
@@ -237,16 +239,16 @@
             <div id="smart-trigger-panel" class="w-full bg-[#1E293B]/30 border border-primary-fixed-dim/30 p-4 rounded-lg hidden flex-col gap-3">
                 <div class="flex items-center gap-2 mb-1">
                     <span class="material-symbols-outlined text-primary-fixed-dim text-[16px]">memory</span>
-                    <label class="text-[11px] uppercase tracking-widest text-on-surface-variant flex items-center gap-2">
+                    <label class="text-[11px] uppercase tracking-widest text-on-surface-variant flex items-center gap-2 font-semibold">
                         SMART TRIGGER
-                        <span class="material-symbols-outlined text-[14px] cursor-help" title="Memantau aktivitas spesifik PC sebelum menidurkannya. Sangat berguna untuk menunggu unduhan atau proses render yang waktunya tidak pasti.">help</span>
+                        <span class="material-symbols-outlined text-[14px] cursor-help opacity-70 hover:opacity-100" title="Memantau aktivitas spesifik PC sebelum menidurkannya. Sangat berguna untuk menunggu unduhan, proses render video/3D, atau compile kode yang waktunya tidak pasti.">help</span>
                     </label>
                 </div>
                 
                 <div class="flex flex-col gap-3">
                     <!-- Row 1: Trigger Type -->
                     <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[50px] flex-shrink-0">Tipe:</span>
+                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0">Tipe:</span>
                         <div class="custom-select-container flex-1" id="smart-type-container">
                             <input type="hidden" id="smart-type" value="network">
                             <div class="custom-select-trigger !py-1.5 !px-3 !text-xs" id="smart-type-trigger">
@@ -255,7 +257,8 @@
                             </div>
                             <div class="custom-select-options shadow-lg">
                                 <div class="custom-select-option selected !py-1.5 !px-3 !text-xs" data-value="network">Network (< KB/s)</div>
-                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="cpu">CPU (< %)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="cpu">CPU Load (< %)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="gpu">GPU Load (< %)</div>
                                 <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="battery">Battery Level (< %)</div>
                             </div>
                         </div>
@@ -263,17 +266,24 @@
                     
                     <!-- Row 2: Threshold/Target -->
                     <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[50px] flex-shrink-0" id="smart-target-label">Batas:</span>
-                        <input type="text" id="smart-threshold" placeholder="Nilai batas..." value="50" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs shadow-inner" autocomplete="off">
+                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0" id="smart-target-label">Batas:</span>
+                        <input type="number" id="smart-threshold" placeholder="50" value="50" min="1" max="99999" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs shadow-inner" autocomplete="off">
                     </div>
 
                     <!-- Row 3: Duration -->
                     <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[50px] flex-shrink-0">Durasi:</span>
+                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0">Durasi:</span>
                         <div class="flex items-center gap-2 flex-1">
-                            <input type="number" id="smart-duration" placeholder="Menit" value="5" class="w-[70px] bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs text-center shadow-inner" min="1" max="999">
+                            <input type="number" id="smart-duration" placeholder="5" value="5" class="w-[70px] bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs text-center shadow-inner" min="1" max="999">
                             <span class="text-xs text-on-surface-variant">menit stabil</span>
                         </div>
+                    </div>
+
+                    <!-- Row 4: Helper Tip -->
+                    <div class="pt-1 border-t border-white/5">
+                        <p class="text-[11px] text-on-surface-variant/70 leading-relaxed" id="smart-helper-text">
+                            Memicu saat traffic download/upload &lt; batas ini secara stabil.
+                        </p>
                     </div>
                 </div>
             </div>
