@@ -1,7 +1,15 @@
 __pycache__/
+*.pyc
 build/
 dist/
+Release/
+data/
 *.zip
+*.log
 *.spec
+!AetherSleep.spec
+tailwindcss.exe
+PowerTimer_Icon.png
+New_Icon.png.png
 .vscode/
 .idea/

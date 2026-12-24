@@ -5,117 +5,267 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Power Timer - Aether Sleep</title>
     <link rel="icon" type="image/x-icon" href="/icon.ico">
-    
-    
-    
     <script type="text/javascript" src="/eel.js"></script>
     <link rel="stylesheet" href="fonts.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="aether-ui.css">
 </head>
 <body class="bg-cosmic-gradient h-screen w-screen overflow-hidden flex flex-col relative select-none">
 
 <!-- Particle Canvas -->
 <canvas id="particle-canvas" class="absolute inset-0 pointer-events-none z-0"></canvas>
 
-<main class="flex-1 flex flex-row items-center justify-center relative w-full max-w-5xl mx-auto gap-12 p-4 z-10 overflow-y-auto">
-    
+<main class="aether-main flex-1 flex flex-row items-center justify-center relative w-full max-w-5xl mx-auto z-10 overflow-hidden">
+
     <!-- Header Controls -->
-    <div class="fixed top-12 left-6 z-50 flex flex-col gap-3">
-        <button id="menu-btn" class="glass-panel-1 p-2 rounded-lg hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Menu Ekstra">
+    <div class="aether-sidebar-actions">
+        <button id="menu-btn" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Settings & Extras" data-i18n-title="title_menu">
             <span class="material-symbols-outlined text-[20px]">menu</span>
         </button>
-        <button id="history-btn" class="glass-panel-1 p-2 rounded-lg hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Insights & Riwayat">
+        <button id="history-btn" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Insights & Diagnostics" data-i18n-title="title_insights">
             <span class="material-symbols-outlined text-[20px]">bar_chart</span>
         </button>
-        <button id="btn-theme" class="glass-panel-1 p-2 rounded-lg hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Ubah Tema">
+        <button id="btn-theme" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Change Theme" data-i18n-title="title_theme">
             <span class="material-symbols-outlined text-[20px]">palette</span>
         </button>
     </div>
 
-    <div id="extra-panel" class="fixed top-0 left-0 bottom-0 w-[360px] glass-panel-2 z-[90] shadow-2xl transform -translate-x-full transition-transform duration-300 flex flex-col">
-        <div class="p-5 border-b border-white/10 flex items-center justify-between bg-[#1E293B]/50 mt-10">
+    <!-- Settings & Extras Drawer -->
+    <div id="extra-panel" class="fixed top-0 bottom-0 glass-panel-2 z-[90] shadow-2xl flex flex-col">
+        <div id="extra-panel-header" class="flex items-center justify-between">
             <h2 class="font-headline-md text-primary text-lg tracking-wide flex items-center gap-2">
                 <span class="material-symbols-outlined text-[20px]">tune</span>
-                Fitur Ekstra
+                <span data-i18n="extra_title">Settings &amp; Extras</span>
             </h2>
-            <button id="close-menu" class="text-on-surface-variant hover:text-white transition-colors">
-                <span class="material-symbols-outlined">close</span>
+            <button id="close-menu" type="button" class="drawer-close-btn" aria-label="Close">
+                <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
         </div>
-        <div class="p-5 flex flex-col gap-6 flex-1 overflow-y-auto">
-            
-            <!-- Audio Fade-out -->
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center">
-                    <div class="flex items-center gap-2 text-primary-fixed-dim">
-                        <span class="material-symbols-outlined text-[18px]">volume_down</span>
-                        <span class="font-semibold text-sm">Audio Fade-Out</span>
+
+        <div id="extra-panel-body" class="flex flex-col flex-1 overflow-y-auto">
+
+            <!-- Group 1: GENERAL -->
+            <div class="settings-group">
+                <div class="settings-group-title" data-i18n="settings_group_general">General</div>
+                <div class="settings-card">
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">language</span></span>
+                                <span class="settings-item-title" data-i18n="language_label">Language</span>
+                            </div>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="language_desc">Choose interface display language.</p>
+                        <select id="language-select" class="lang-select" aria-label="Language"></select>
                     </div>
-                    <!-- Toggle Switch -->
-                    <label class="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" id="fadeout-toggle" class="sr-only peer">
-                      <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
-                    </label>
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">power_settings_new</span></span>
+                                <span class="settings-item-title" data-i18n="autostart_title">Start with Windows</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="autostart-toggle" class="sr-only peer">
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="autostart_desc">Launch automatically minimized to System Tray at Windows sign-in.</p>
+                    </div>
                 </div>
-                <p class="text-xs text-on-surface-variant/70 leading-relaxed">Menurunkan volume secara perlahan ke 0 selama 5 menit terakhir sebelum timer PC habis.</p>
             </div>
 
-            <hr class="border-white/10">
-
-            <!-- Minimize to Tray -->
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center">
-                    <div class="flex items-center gap-2 text-primary-fixed-dim">
-                        <span class="material-symbols-outlined text-[18px]">minimize</span>
-                        <span class="font-semibold text-sm">Minimize ke Tray</span>
+            <!-- Group 2: POWER & SAFETY -->
+            <div class="settings-group">
+                <div class="settings-group-title" data-i18n="settings_group_power">Power &amp; Safety</div>
+                <div class="settings-card">
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">hourglass_top</span></span>
+                                <span class="settings-item-title" data-i18n="grace_title_short">Grace Period</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="grace-toggle" class="sr-only peer" checked>
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p id="grace-desc-text" class="settings-item-desc" data-i18n="grace_desc">Shows a 30-second confirmation before execution to Snooze +15m or Cancel.</p>
+                        <div id="grace-duration-pills" class="seg-pills" dir="ltr">
+                            <button type="button" class="seg-pill" data-secs="15">15s</button>
+                            <button type="button" class="seg-pill active" data-secs="30">30s</button>
+                            <button type="button" class="seg-pill" data-secs="60">60s</button>
+                        </div>
                     </div>
-                    <!-- Toggle Switch -->
-                    <label class="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" id="minimize-tray-toggle" class="sr-only peer" checked>
-                      <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
-                    </label>
+
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">volume_down</span></span>
+                                <span class="settings-item-title" data-i18n="fadeout_title">Audio Fade-Out</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="fadeout-toggle" class="sr-only peer">
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p id="fadeout-desc-text" class="settings-item-desc" data-i18n="fadeout_desc">Gradually lowers volume to 0 during the final 5 minutes before execution.</p>
+                        <div id="fade-duration-pills" class="seg-pills" dir="ltr">
+                            <button type="button" class="seg-pill" data-mins="1">1m</button>
+                            <button type="button" class="seg-pill" data-mins="3">3m</button>
+                            <button type="button" class="seg-pill active" data-mins="5">5m</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">science</span></span>
+                                <span class="settings-item-title" data-i18n="dryrun_title">Dry-Run Mode (Safe Test)</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="dry-run-toggle" class="sr-only peer">
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="dryrun_desc">Simulates execution end-to-end without shutting down, sleeping, or hibernating your PC.</p>
+                    </div>
+
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">alarm</span></span>
+                                <span class="settings-item-title" data-i18n="autowake_title">Auto-Wake Alarm</span>
+                            </div>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="autowake_desc">Automatically wakes PC from Sleep/Hibernate at the chosen time.</p>
+                        <div class="wake-pill-row">
+                            <div id="autowake-trigger" dir="ltr" data-value="" class="wake-time-btn font-display-timer">--:--</div>
+                            <button id="clear-wake-btn" type="button" class="wake-clear-btn" aria-label="Clear Auto-Wake">
+                                <span class="material-symbols-outlined text-[18px]">delete</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <p class="text-xs text-on-surface-variant/70 leading-relaxed mb-1">Aplikasi bersembunyi di System Tray saat ditutup, bukan keluar sepenuhnya.</p>
             </div>
 
-            <hr class="border-white/10">
-
-            <!-- Always on Top -->
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center">
-                    <div class="flex items-center gap-2 text-primary-fixed-dim">
-                        <span class="material-symbols-outlined text-[18px]">push_pin</span>
-                        <span class="font-semibold text-sm">Always on Top</span>
+            <!-- Group 3: WINDOW & VISUAL -->
+            <div class="settings-group">
+                <div class="settings-group-title" data-i18n="settings_group_window">Window &amp; Visual</div>
+                <div class="settings-card">
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">minimize</span></span>
+                                <span class="settings-item-title" data-i18n="tray_title">Minimize to Tray on Close</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="minimize-tray-toggle" class="sr-only peer" checked>
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="tray_desc">Keeps the app running in the System Tray when the window is closed.</p>
                     </div>
-                    <!-- Toggle Switch -->
-                    <label class="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" id="topmost-toggle" class="sr-only peer">
-                      <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
-                    </label>
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">push_pin</span></span>
+                                <span class="settings-item-title" data-i18n="topmost_title">Always on Top</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="topmost-toggle" class="sr-only peer">
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="topmost_desc">Keep the Aether Sleep window above other applications.</p>
+                    </div>
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">auto_awesome</span></span>
+                                <span class="settings-item-title" data-i18n="particles_title">Particle Effects</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="particles-toggle" class="sr-only peer" checked>
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="particles_desc">Auto-pauses when hidden. Turn off for maximum power saving.</p>
+                    </div>
                 </div>
-                <p class="text-xs text-on-surface-variant/70 leading-relaxed mb-1">Paksa jendela Aether Sleep selalu tampil di atas aplikasi lain.</p>
             </div>
 
-            <hr class="border-white/10">
-
-            <!-- Auto-Wake -->
-            <div class="flex flex-col gap-2">
-                <div class="flex items-center gap-2 text-primary-fixed-dim">
-                    <span class="material-symbols-outlined text-[18px]">alarm</span>
-                    <span class="font-semibold text-sm">Auto-Wake Alarm</span>
-                </div>
-                <p class="text-xs text-on-surface-variant/70 leading-relaxed mb-1">Membangunkan PC secara otomatis pada jam yang ditentukan (Pukul berapa?).</p>
-                
-                <div class="flex items-center gap-2">
-                    <div id="autowake-trigger" data-value="" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-2 text-white text-center cursor-pointer hover:border-primary-fixed-dim hover:bg-[#1E293B]/80 transition-colors text-sm font-display-timer tracking-widest shadow-inner">
-                        --:--
+            <!-- Group 4: DATA & SHORTCUTS -->
+            <div class="settings-group">
+                <div class="settings-group-title" data-i18n="settings_group_data">Data &amp; Shortcuts</div>
+                <div class="settings-card">
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">backup</span></span>
+                                <span class="settings-item-title" data-i18n="backup_title">Backup &amp; Restore</span>
+                            </div>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="backup_desc">Export or import your settings, presets, and routines as JSON.</p>
+                        <div class="backup-actions-grid">
+                            <button type="button" id="export-backup-btn" class="backup-btn">
+                                <span class="material-symbols-outlined text-[16px]">download</span>
+                                <span data-i18n="backup_export">Export</span>
+                            </button>
+                            <button type="button" id="import-backup-btn" class="backup-btn">
+                                <span class="material-symbols-outlined text-[16px]">upload</span>
+                                <span data-i18n="backup_import">Import</span>
+                            </button>
+                            <input type="file" id="import-backup-input" accept=".json,application/json" class="hidden">
+                        </div>
+                        <button type="button" id="reset-defaults-btn" class="danger-ghost-btn">
+                            <span class="material-symbols-outlined text-[15px]">restart_alt</span>
+                            <span data-i18n="reset_defaults_btn">Reset Settings to Defaults</span>
+                        </button>
                     </div>
-                    <button id="clear-wake-btn" class="glass-panel-1 p-2 rounded-lg hover:text-red-400 transition-all flex items-center justify-center border-white/10">
-                        <span class="material-symbols-outlined text-[18px]">delete</span>
+
+                    <div class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">keyboard</span></span>
+                                <span class="settings-item-title" data-i18n="shortcuts_title">Keyboard Shortcuts</span>
+                            </div>
+                        </div>
+                        <div class="shortcut-list">
+                            <div class="shortcut-row">
+                                <span data-i18n="shortcut_space">Start / Cancel timer</span>
+                                <span class="kbd-chip" dir="ltr">Space</span>
+                            </div>
+                            <div class="shortcut-row">
+                                <span data-i18n="shortcut_enter">Start from input field</span>
+                                <span class="kbd-chip" dir="ltr">Enter</span>
+                            </div>
+                            <div class="shortcut-row">
+                                <span data-i18n="shortcut_esc">Close modal / Minimize</span>
+                                <span class="kbd-chip" dir="ltr">Esc</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Sticky Footer -->
+        <div id="extra-panel-footer">
+            <div class="drawer-footer-row">
+                <span id="app-version-label" class="version-pill" dir="ltr">Aether Sleep v2.0.0</span>
+                <div class="footer-actions">
+                    <button type="button" id="check-updates-btn" class="footer-btn">
+                        <span class="material-symbols-outlined text-[14px]">system_update</span>
+                        <span data-i18n="check_updates_btn">Updates</span>
+                    </button>
+                    <button type="button" id="open-github-btn" class="footer-btn" title="GitHub Repository">
+                        <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                        <span data-i18n="github_btn">GitHub</span>
                     </button>
                 </div>
             </div>
-
+            <div id="update-status-badge" class="update-status-pill hidden"></div>
         </div>
     </div>
 
@@ -128,18 +278,16 @@
             <button id="clock-ok" class="absolute top-4 right-4 text-primary hover:text-white transition-colors font-semibold tracking-wide">
                 OK
             </button>
-            
             <div class="mt-4 mb-6">
-                <p class="text-xs text-on-surface-variant uppercase tracking-widest text-center mb-1">Pilih Waktu</p>
-                <div class="text-4xl font-display-timer text-white font-bold tracking-widest flex items-center gap-2">
+                <p class="text-xs text-on-surface-variant uppercase tracking-widest text-center mb-1" data-i18n="clock_pick_title">Select Time</p>
+                <div dir="ltr" class="text-4xl font-display-timer text-white font-bold tracking-widest flex items-center gap-2">
                     <span id="clock-hh" class="text-primary cursor-pointer hover:scale-110 transition-transform">12</span>
                     <span class="text-on-surface-variant/50 pb-1">:</span>
                     <span id="clock-mm" class="text-on-surface-variant cursor-pointer hover:text-primary hover:scale-110 transition-transform">00</span>
                     <button id="clock-ampm" class="text-lg text-primary-fixed-dim ml-2 bg-white/5 px-2 py-1 rounded-lg hover:bg-white/10 transition-colors">AM</button>
                 </div>
             </div>
-
-            <div class="relative w-[240px] h-[240px] rounded-full bg-black/40 border border-white/5 flex items-center justify-center select-none shadow-inner" id="clock-face">
+            <div dir="ltr" class="relative w-[240px] h-[240px] rounded-full bg-black/40 border border-white/5 flex items-center justify-center select-none shadow-inner" id="clock-face">
                 <div class="w-[8px] h-[8px] bg-primary rounded-full absolute z-20 shadow-[0_0_10px_#00dbe9]"></div>
                 <div id="clock-hand" class="absolute w-[2px] bg-primary origin-bottom z-10 bottom-1/2 transition-transform duration-300 ease-out" style="left: calc(50% - 1px); height: 90px; transform: rotate(0deg);">
                     <div class="w-[32px] h-[32px] rounded-full bg-primary/20 border border-primary absolute -top-[16px] -left-[15px] shadow-[0_0_15px_rgba(0,219,233,0.3)]"></div>
@@ -149,140 +297,274 @@
         </div>
     </div>
 
-    <!-- History/Insights Modal -->
+    <!-- History/Insights & Power Diagnostics Modal -->
     <div id="history-modal" class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
         <div class="glass-panel-2 rounded-2xl w-[90%] max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl transform scale-95 transition-transform duration-300 relative">
-            <div class="p-5 border-b border-white/10 flex items-center justify-between bg-[#1E293B]/50">
+            <div style="padding: 16px 20px;" class="border-b border-white/10 flex items-center justify-between bg-[#1E293B]/50">
                 <h2 class="font-headline-md text-primary text-lg tracking-wide flex items-center gap-2">
                     <span class="material-symbols-outlined text-[20px]">insights</span>
-                    Dashboard Penghematan
+                    <span data-i18n="insights_title">Insights &amp; Diagnostics</span>
                 </h2>
                 <button id="close-history" class="text-on-surface-variant hover:text-white transition-colors">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            
-            <!-- Dashboard Stats Container (Populated by JS) -->
-            <div id="dashboard-stats" class="p-5 border-b border-white/5 grid grid-cols-3 gap-3 bg-[#1E293B]/30">
-                <!-- Stats injected here -->
+
+            <!-- Insights Tabs -->
+            <div style="padding: 10px 20px; gap: 8px;" class="border-b border-white/5 flex items-center bg-[#1E293B]/20">
+                <button type="button" id="tab-insights-history" class="insights-tab-btn flex-1 font-semibold text-white tab-active-themed transition-all" data-i18n="tab_history">History &amp; Stats</button>
+                <button type="button" id="tab-insights-diag" class="insights-tab-btn flex-1 font-semibold text-on-surface-variant transition-all" data-i18n="tab_diag">Power Diagnostics</button>
             </div>
-            
-            <div class="px-5 pt-4 pb-2 border-b border-white/5">
-                <h3 class="text-[11px] font-semibold text-primary-fixed-dim uppercase tracking-widest">Riwayat Aktivitas</h3>
+
+            <!-- Pane 1: History & Stats -->
+            <div id="insights-pane-history" class="flex flex-col flex-1 overflow-hidden">
+                <div id="dashboard-stats" style="padding: 16px 20px;" class="border-b border-white/5 grid grid-cols-3 gap-3 bg-[#1E293B]/30"></div>
+                <div id="stats-action-breakdown" style="padding: 8px 20px;" class="text-[11px] text-on-surface-variant/80 text-center border-b border-white/5 bg-[#1E293B]/20"></div>
+                <div style="padding: 10px 20px;" class="border-b border-white/5 flex items-center justify-between gap-2">
+                    <div class="flex items-center" style="gap: 6px;">
+                        <button type="button" class="history-filter-btn font-semibold text-white tab-active-themed" data-filter="all" data-i18n="filter_all">All</button>
+                        <button type="button" class="history-filter-btn font-semibold text-on-surface-variant" data-filter="execute" data-i18n="filter_exec">Executed</button>
+                        <button type="button" class="history-filter-btn font-semibold text-on-surface-variant" data-filter="schedule" data-i18n="filter_sched">Scheduled</button>
+                        <button type="button" class="history-filter-btn font-semibold text-on-surface-variant" data-filter="cancel" data-i18n="filter_cancel">Cancelled</button>
+                    </div>
+                    <button type="button" id="clear-history-btn" class="text-[11px] text-red-400/80 hover:text-red-400 transition-colors flex items-center gap-1" style="padding: 4px 8px;">
+                        <span class="material-symbols-outlined text-[15px]">delete_sweep</span>
+                        <span data-i18n="clear_btn">Clear</span>
+                    </button>
+                </div>
+                <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3" id="history-list"></div>
             </div>
-            
-            <div class="p-5 overflow-y-auto flex-1 flex flex-col gap-3" id="history-list">
-                <!-- Populated dynamically -->
+
+            <!-- Pane 2: Power Diagnostics -->
+            <div id="insights-pane-diag" class="hidden flex-col flex-1 overflow-y-auto p-5 gap-3">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs text-on-surface-variant/80 leading-relaxed flex-1" data-i18n="diag_intro">Windows power capability status on this device for Hibernate, Sleep, and Smart Trigger.</p>
+                </div>
+                <div class="diag-toolbar">
+                    <button type="button" id="diag-refresh-btn" class="diag-action-btn">
+                        <span class="material-symbols-outlined text-[14px]">refresh</span>
+                        <span data-i18n="diag_refresh">Refresh</span>
+                    </button>
+                    <button type="button" id="diag-copy-report-btn" class="diag-action-btn">
+                        <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                        <span data-i18n="diag_copy_report">Copy Full Report</span>
+                    </button>
+                </div>
+                <div id="diagnostics-list" class="flex flex-col" style="gap: 10px;"></div>
             </div>
         </div>
     </div>
 
     <!-- Left Side: Timer Area -->
     <div class="flex flex-col items-center justify-center flex-1">
-        <!-- Title -->
-        <div class="mb-6 text-center w-full">
-            <h1 class="font-headline-md text-[32px] text-primary tracking-wide">Power Timer</h1>
-            <p class="text-on-surface-variant mt-1 text-[13px]">Aether Sleep Desktop Edition</p>
+        <div class="mb-4 text-center w-full flex flex-col items-center gap-2">
+            <div>
+                <h1 class="font-headline-md text-[32px] text-primary tracking-wide">Power Timer</h1>
+                <p class="text-on-surface-variant mt-1 text-[13px]" data-i18n="app_subtitle">Aether Sleep Desktop Edition</p>
+            </div>
+            <div id="dry-run-banner" class="dry-run-banner hidden" role="button" tabindex="0">
+                <span class="material-symbols-outlined text-[15px]">science</span>
+                <span data-i18n="dryrun_banner">DRY-RUN ACTIVE — No OS power action will execute</span>
+            </div>
         </div>
-        
+
         <!-- Circular Timer -->
         <div class="relative w-[320px] h-[320px] flex items-center justify-center mb-4">
+            <div class="timer-ambient-halo"></div>
             <svg class="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 300 300">
                 <circle cx="150" cy="150" fill="none" opacity="0.5" r="140" stroke="#1E293B" stroke-width="6"></circle>
                 <circle class="timer-ring glow-ambient opacity-30 transition-opacity duration-500" cx="150" cy="150" fill="none" r="140" stroke="#00dbe9" stroke-width="6"></circle>
             </svg>
             <div class="flex flex-col items-center z-10" id="pulse-ring" style="animation-duration: 4s;">
-                <span class="font-display-timer text-[64px] text-primary tracking-tighter leading-none" id="display-timer">45:00</span>
-                <span class="font-label-caps text-[12px] text-primary-fixed-dim mt-2 tracking-widest uppercase opacity-80" id="status-label">READY</span>
+                <span dir="ltr" class="font-display-timer text-[64px] text-primary tracking-tighter leading-none" id="display-timer">45:00</span>
+                <span class="font-label-caps text-[12px] text-primary-fixed-dim mt-2 tracking-widest uppercase opacity-80 text-center" style="max-width: 240px;" id="status-label" data-i18n="status_ready">READY</span>
             </div>
         </div>
+        <div id="armed-modifiers" class="armed-modifiers" role="button" tabindex="0"></div>
     </div>
 
     <!-- Right Side: Controls Area -->
-    <div id="right-controls" class="flex flex-col items-center justify-center gap-6 flex-1 max-w-[400px] w-full">
-        
-        <!-- Quick Presets -->
-        <div class="w-full">
-            <p class="text-[12px] text-primary-fixed-dim uppercase tracking-wider mb-3 text-center">Quick Presets</p>
-            <div class="flex flex-wrap gap-2 justify-center w-full" id="preset-buttons">
-                <!-- Dynamically populated from python -->
+    <div id="right-controls" class="flex flex-col items-center justify-center flex-1 w-full">
+
+        <!-- Saved Routines / Profiles Bar -->
+        <div class="routines-bar">
+            <div class="routines-header">
+                <span class="text-[11px] uppercase tracking-wider text-primary-fixed-dim font-semibold" data-i18n="quick_routines">QUICK ROUTINES</span>
+                <button type="button" id="save-profile-btn" class="text-on-surface-variant hover:text-primary">
+                    <span class="material-symbols-outlined text-[15px]">bookmark_add</span>
+                    <span data-i18n="save">Save</span>
+                </button>
             </div>
-            <p class="text-[11px] text-on-surface-variant/50 mt-2 text-center">Klik kanan preset untuk menghapus</p>
+            <div id="save-profile-form" class="hidden">
+                <input type="text" id="profile-name-input" placeholder="Routine name (e.g. Night Render)..." data-i18n-placeholder="routine_placeholder" maxlength="36" class="flex-1 bg-[#1E293B]/60 border border-white/10 text-white focus:outline-none focus:border-primary-fixed-dim">
+                <button type="button" id="confirm-save-profile" class="font-semibold text-white tab-active-themed">OK</button>
+                <button type="button" id="cancel-save-profile" class="text-on-surface-variant hover:text-white">✕</button>
+            </div>
+            <div id="profile-chips"></div>
         </div>
 
-        <!-- Custom Input & Action Selection -->
-        <div class="w-full flex flex-col gap-4">
+        <!-- Timer Sub-Mode Switcher (Duration vs Target Clock) -->
+        <div id="timer-mode-tabs" class="w-full flex items-center bg-[#1E293B]/50 border border-white/10">
+            <button type="button" id="tab-duration" class="flex-1 font-semibold transition-all text-white tab-active-themed" data-i18n="tab_duration">Duration (Min)</button>
+            <button type="button" id="tab-clock" class="flex-1 font-semibold transition-all text-on-surface-variant" style="background: transparent;" data-i18n="tab_clock">Target Time (HH:MM)</button>
+        </div>
+
+        <!-- Timer Duration Section -->
+        <div id="timer-duration-section" class="w-full flex flex-col" style="gap: 10px;">
+            <div class="w-full">
+                <p class="text-[11px] text-primary-fixed-dim uppercase tracking-wider text-center font-semibold" style="margin-bottom: 8px;" data-i18n="quick_presets">QUICK PRESETS</p>
+                <div class="flex flex-wrap justify-center w-full" id="preset-buttons"></div>
+                <p class="text-[11px] text-on-surface-variant/60 text-center" style="margin-top: 6px;" data-i18n="preset_hint">Right-click a preset to remove</p>
+            </div>
+
             <div class="flex items-center gap-2 w-full">
-                <input type="number" id="custom-minutes" placeholder="Menit custom..." class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-4 py-[10px] text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-sm" min="1" max="999">
-                <button id="add-preset-btn" class="glass-panel-1 p-[10px] rounded-lg hover:text-primary transition-all flex items-center justify-center hover:border-primary/50" title="Simpan sebagai Preset">
+                <input type="number" id="custom-minutes" placeholder="Custom minutes..." data-i18n-placeholder="custom_min_placeholder" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-sm" style="padding: 9px 14px;" min="1" max="10080">
+                <button id="add-preset-btn" class="glass-panel-1 rounded-lg hover:text-primary transition-all flex items-center justify-center hover:border-primary/50" style="padding: 9px 10px;" title="Save as Preset" data-i18n-title="save_preset_title">
                     <span class="material-symbols-outlined text-[18px]">add</span>
                 </button>
             </div>
-            
+        </div>
+
+        <!-- Target Clock Section (Hidden by default) -->
+        <div id="timer-clock-section" class="w-full hidden flex-col gap-2 bg-[#1E293B]/30 border border-white/10 p-4 rounded-lg">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] uppercase tracking-widest text-primary-fixed-dim font-semibold" data-i18n="target_clock_title">Execute At Exact Time</span>
+                <span class="text-[11px] text-on-surface-variant/70" data-i18n="format_24h">24-Hour Format</span>
+            </div>
+            <div id="target-clock-trigger" dir="ltr" data-value="23:30" class="w-full bg-[#1E293B]/50 border border-white/10 rounded-lg px-4 py-3 text-white text-center cursor-pointer hover:border-primary-fixed-dim transition-colors font-display-timer tracking-widest" style="font-size: 28px;">
+                23:30
+            </div>
+            <p id="target-clock-preview" class="text-[11px] text-on-surface-variant/70 text-center" data-i18n="target_clock_hint">Click the time above to choose a target.</p>
+        </div>
+
+        <!-- Action Selection & Smart Trigger -->
+        <div class="w-full flex flex-col" style="gap: 12px;">
             <div class="relative w-full custom-select-container" id="action-select-container">
                 <input type="hidden" id="action-select" value="hibernate_timer">
                 <div class="custom-select-trigger" id="action-select-trigger">
                     <span>Hibernate (Timer)</span>
                     <span class="material-symbols-outlined text-[18px]">expand_more</span>
                 </div>
-                <div class="custom-select-options shadow-lg">
+                <div class="custom-select-options shadow-lg" style="max-height: 220px; overflow-y: auto;">
                     <div class="custom-select-option selected" data-value="hibernate_timer">Hibernate (Timer)</div>
                     <div class="custom-select-option" data-value="hibernate_smart">Hibernate (Smart Trigger)</div>
                     <div class="custom-select-option" data-value="sleep_timer">Sleep (Timer)</div>
                     <div class="custom-select-option" data-value="sleep_smart">Sleep (Smart Trigger)</div>
                     <div class="custom-select-option" data-value="shutdown_timer">Shutdown (Timer)</div>
                     <div class="custom-select-option" data-value="shutdown_smart">Shutdown (Smart Trigger)</div>
+                    <div class="custom-select-option" data-value="lock_timer">Lock Screen (Timer)</div>
+                    <div class="custom-select-option" data-value="lock_smart">Lock Screen (Smart Trigger)</div>
+                    <div class="custom-select-option" data-value="display_off_timer">Turn Off Display (Timer)</div>
+                    <div class="custom-select-option" data-value="display_off_smart">Turn Off Display (Smart Trigger)</div>
                 </div>
             </div>
-            
-            <!-- Smart Trigger Panel (Hidden by default) -->
-            <div id="smart-trigger-panel" class="w-full bg-[#1E293B]/30 border border-primary-fixed-dim/30 p-4 rounded-lg hidden flex-col gap-3">
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="material-symbols-outlined text-primary-fixed-dim text-[16px]">memory</span>
-                    <label class="text-[11px] uppercase tracking-widest text-on-surface-variant flex items-center gap-2 font-semibold">
-                        SMART TRIGGER
-                        <span class="material-symbols-outlined text-[14px] cursor-help opacity-70 hover:opacity-100" title="Memantau aktivitas spesifik PC sebelum menidurkannya. Sangat berguna untuk menunggu unduhan, proses render video/3D, atau compile kode yang waktunya tidak pasti.">help</span>
-                    </label>
+
+            <!-- Smart Trigger Panel -->
+            <div id="smart-trigger-panel" class="w-full bg-[#1E293B]/30 border border-primary-fixed-dim/30 rounded-lg hidden flex-col gap-3" style="padding: 14px 16px;">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary-fixed-dim text-[16px]">memory</span>
+                        <label class="text-[11px] uppercase tracking-widest text-on-surface-variant flex items-center gap-2 font-semibold">
+                            <span data-i18n="smart_trigger">SMART TRIGGER</span>
+                        </label>
+                    </div>
+                    <span id="smart-live-preview" dir="ltr" class="text-[11px] text-primary-fixed-dim bg-primary-fixed-dim/10 rounded" style="padding: 3px 8px; font-variant-numeric: tabular-nums; border: 1px solid rgba(255,255,255,0.08); max-width: 195px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-i18n="smart_current_init">Now: --</span>
                 </div>
-                
+
                 <div class="flex flex-col gap-3">
-                    <!-- Row 1: Trigger Type -->
                     <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0">Tipe:</span>
+                        <span class="text-xs text-on-surface-variant flex-shrink-0" style="width: 62px;" data-i18n="smart_type_label">Type:</span>
                         <div class="custom-select-container flex-1" id="smart-type-container">
                             <input type="hidden" id="smart-type" value="network">
                             <div class="custom-select-trigger !py-1.5 !px-3 !text-xs" id="smart-type-trigger">
-                                <span>Network (< KB/s)</span>
+                                <span>Network (&lt; KB/s)</span>
                                 <span class="material-symbols-outlined text-[14px]">expand_more</span>
                             </div>
-                            <div class="custom-select-options shadow-lg">
-                                <div class="custom-select-option selected !py-1.5 !px-3 !text-xs" data-value="network">Network (< KB/s)</div>
-                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="cpu">CPU Load (< %)</div>
-                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="gpu">GPU Load (< %)</div>
-                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="battery">Battery Level (< %)</div>
+                            <div class="custom-select-options shadow-lg" style="max-height: 200px; overflow-y: auto;">
+                                <div class="custom-select-option selected !py-1.5 !px-3 !text-xs" data-value="network">Network (&lt; KB/s)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="cpu">CPU Load (&lt; %)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="gpu">GPU Load (&lt; %)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="battery">Battery Level (&lt; %)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="process">Process Watcher (App Exit)</div>
+                                <div class="custom-select-option !py-1.5 !px-3 !text-xs" data-value="combined">Multi-Condition (AND)</div>
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- Row 2: Threshold/Target -->
-                    <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0" id="smart-target-label">Batas:</span>
+
+                    <div class="flex items-center gap-3" id="smart-threshold-row">
+                        <span class="text-xs text-on-surface-variant flex-shrink-0" style="width: 62px;" id="smart-target-label" data-i18n="smart_limit_label">Limit:</span>
                         <input type="number" id="smart-threshold" placeholder="50" value="50" min="1" max="99999" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs shadow-inner" autocomplete="off">
                     </div>
 
-                    <!-- Row 3: Duration -->
-                    <div class="flex items-center gap-3">
-                        <span class="text-xs text-on-surface-variant w-[55px] flex-shrink-0">Durasi:</span>
-                        <div class="flex items-center gap-2 flex-1">
-                            <input type="number" id="smart-duration" placeholder="5" value="5" class="w-[70px] bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs text-center shadow-inner" min="1" max="999">
-                            <span class="text-xs text-on-surface-variant">menit stabil</span>
+                    <div class="flex items-center gap-2" id="smart-nic-row">
+                        <span class="text-xs text-on-surface-variant flex-shrink-0" style="width: 62px;" data-i18n="smart_nic_label">Adapter:</span>
+                        <select id="smart-nic-select" class="aether-select flex-1">
+                            <option value="all_physical">All Physical (Auto)</option>
+                        </select>
+                        <button type="button" id="smart-nic-refresh" class="glass-panel-1 rounded-lg hover:text-primary transition-all flex items-center justify-center" style="padding: 6px;">
+                            <span class="material-symbols-outlined text-[16px]">refresh</span>
+                        </button>
+                    </div>
+
+                    <div class="hidden flex-col gap-2" id="smart-process-row">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-on-surface-variant flex-shrink-0" style="width: 62px;" data-i18n="smart_process_label">Process:</span>
+                            <input type="text" id="smart-process-input" placeholder="e.g. ffmpeg.exe, blender.exe" data-i18n-placeholder="smart_process_placeholder" class="flex-1 bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs shadow-inner" autocomplete="off">
+                        </div>
+                        <div class="flex items-center gap-2" style="padding-inline-start: 70px;">
+                            <select id="smart-process-select" class="aether-select flex-1">
+                                <option value="">Select a running app...</option>
+                            </select>
+                            <button type="button" id="smart-process-refresh" class="glass-panel-1 rounded-lg hover:text-primary transition-all flex items-center justify-center" style="padding: 6px;">
+                                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Row 4: Helper Tip -->
+                    <div class="hidden flex-col gap-2" id="smart-combined-row" style="background: rgba(15,23,42,0.45); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px;">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <label class="flex items-center gap-2 text-white cursor-pointer">
+                                <input type="checkbox" id="comb-cpu-check" class="aether-checkbox" checked>
+                                <span>CPU &lt;</span>
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="comb-cpu-val" value="15" min="1" max="100" class="bg-[#1E293B]/50 border border-white/10 rounded-lg text-white text-xs text-center" style="width: 60px; padding: 4px 6px;">
+                                <span class="text-on-surface-variant">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <label class="flex items-center gap-2 text-white cursor-pointer">
+                                <input type="checkbox" id="comb-gpu-check" class="aether-checkbox" checked>
+                                <span>GPU &lt;</span>
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="comb-gpu-val" value="15" min="1" max="100" class="bg-[#1E293B]/50 border border-white/10 rounded-lg text-white text-xs text-center" style="width: 60px; padding: 4px 6px;">
+                                <span class="text-on-surface-variant">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <label class="flex items-center gap-2 text-white cursor-pointer">
+                                <input type="checkbox" id="comb-net-check" class="aether-checkbox" checked>
+                                <span>Network &lt;</span>
+                            </label>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="comb-net-val" value="50" min="1" max="99999" class="bg-[#1E293B]/50 border border-white/10 rounded-lg text-white text-xs text-center" style="width: 60px; padding: 4px 6px;">
+                                <span class="text-on-surface-variant">KB/s</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-on-surface-variant flex-shrink-0" style="width: 62px;" data-i18n="smart_duration_label">Duration:</span>
+                        <div class="flex items-center gap-2 flex-1">
+                            <input type="number" id="smart-duration" placeholder="5" value="5" class="w-[70px] bg-[#1E293B]/50 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-primary-fixed-dim transition-colors text-xs text-center shadow-inner" min="1" max="999">
+                            <span class="text-xs text-on-surface-variant" data-i18n="smart_stable_min">stable min</span>
+                        </div>
+                    </div>
+
                     <div class="pt-1 border-t border-white/5">
-                        <p class="text-[11px] text-on-surface-variant/70 leading-relaxed" id="smart-helper-text">
-                            Memicu saat traffic download/upload &lt; batas ini secara stabil.
+                        <p class="text-[11px] text-on-surface-variant/75 leading-relaxed" id="smart-helper-text" data-i18n="smart_help_network">
+                            Triggers when download/upload stays below this limit.
                         </p>
                     </div>
                 </div>
@@ -290,41 +572,77 @@
         </div>
 
         <!-- Keep Awake Toggle -->
-        <div class="group w-full flex items-center gap-3 bg-[#1E293B]/30 border border-white/5 p-3 rounded-lg hover:bg-[#1E293B]/60 hover:border-primary-fixed-dim/30 transition-all duration-300 cursor-pointer hover:shadow-[0_0_15px_rgba(0,219,233,0.15)] transform hover:-translate-y-[1px] mt-2" onclick="document.getElementById('keep-awake').click()">
-            <input type="checkbox" id="keep-awake" class="rounded border-white/20 bg-transparent text-primary-fixed-dim focus:ring-primary-fixed-dim focus:ring-offset-0 cursor-pointer transition-colors duration-300 group-hover:border-primary-fixed-dim" checked onclick="event.stopPropagation()">
-            <label class="text-[13px] text-on-surface-variant cursor-pointer select-none transition-colors duration-300 group-hover:text-white flex items-center gap-2" onclick="event.stopPropagation(); document.getElementById('keep-awake').click();">
-                Cegah Windows tertidur otomatis saat menunggu
-                <span class="material-symbols-outlined text-[14px] cursor-help" title="Mencegah PC masuk ke mode Sleep secara otomatis karena idle, sehingga timer aplikasi ini tidak terganggu.">help</span>
+        <div class="keep-awake-card group w-full flex items-center bg-[#1E293B]/35 border border-white/10 hover:bg-[#1E293B]/60 hover:border-primary-fixed-dim/30 transition-all duration-300 cursor-pointer" onclick="document.getElementById('keep-awake').click()">
+            <input type="checkbox" id="keep-awake" class="aether-checkbox" checked onclick="event.stopPropagation()">
+            <label class="text-[13px] text-on-surface-variant cursor-pointer select-none transition-colors duration-300 group-hover:text-white flex items-center justify-between gap-2 flex-1 leading-snug" onclick="event.stopPropagation(); document.getElementById('keep-awake').click();">
+                <span data-i18n="keep_awake_label">Prevent Windows auto-sleep while waiting</span>
+                <span class="material-symbols-outlined text-[16px] cursor-help opacity-75 flex-shrink-0" title="Keeps Windows awake so idle sleep does not interrupt the active timer." data-i18n-title="keep_awake_tip">help</span>
             </label>
         </div>
 
-        <!-- Start Button -->
-        <button id="start-btn" class="w-full py-4 rounded-full bg-button-gradient text-white font-headline-md text-[18px] font-semibold tracking-wide hover:scale-[1.02] transition-transform duration-300 glow-active mt-2">
-            Start Hibernate
-        </button>
+        <!-- Start & Snooze Buttons -->
+        <div class="w-full flex flex-col" style="gap: 8px;">
+            <button id="start-btn" class="w-full rounded-full bg-button-gradient text-white font-headline-md font-semibold tracking-wide glow-active">
+                Start Hibernate
+            </button>
+            <button type="button" id="snooze-btn" class="w-full rounded-full glass-panel-1 text-primary font-semibold tracking-wider uppercase hidden hover:border-primary/50" style="border: 1px solid rgba(255,255,255,0.14);" data-i18n="snooze_btn">
+                +15 Min (Snooze)
+            </button>
+        </div>
     </div>
 
 </main>
 
-<!-- Theme Modal -->
-<div id="theme-modal" class="fixed inset-0 bg-[#020617]/80 backdrop-blur-sm z-[200] hidden items-center justify-center opacity-0 transition-opacity duration-300">
-    <div class="w-[300px] bg-[#1E293B] border border-primary-fixed-dim/30 rounded-2xl shadow-2xl p-5 transform scale-95 transition-transform duration-300 relative flex flex-col gap-4">
-        <button id="btn-close-theme" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors">
-            <span class="material-symbols-outlined text-[18px]">close</span>
-        </button>
-        
-        <div>
-            <h3 class="text-white font-headline-md font-semibold text-lg">Pilih Tema</h3>
-            <p class="text-[11px] text-on-surface-variant mt-1">Sesuaikan warna Aether Sleep.</p>
+<!-- Pre-Action Grace Period Modal -->
+<div id="grace-modal" class="fixed inset-0 hidden items-center justify-center" style="z-index: 230; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(8px);">
+    <div class="glass-panel-2 rounded-3xl p-6 flex flex-col items-center gap-4 shadow-2xl" style="width: 390px; max-width: 92vw; border: 1px solid rgba(248, 113, 113, 0.45); background: rgba(15, 23, 42, 0.96);">
+        <div class="flex items-center gap-2" style="color: #fbbf24;">
+            <span class="material-symbols-outlined text-[24px]">warning</span>
+            <span class="text-xs uppercase tracking-widest font-semibold" data-i18n="grace_badge">Confirm Execution</span>
         </div>
-        
-        <div class="grid grid-cols-3 gap-3" id="theme-grid">
-            <!-- Populated by JS -->
+        <div id="grace-dry-run-banner" class="grace-dry-run-banner hidden" data-i18n="grace_dryrun_banner">DRY-RUN MODE: Action will be simulated only (no shutdown/sleep).</div>
+        <p id="grace-action-label" class="text-sm text-white text-center font-semibold">Computer will Hibernate in:</p>
+        <div id="grace-countdown" dir="ltr" class="font-display-timer text-primary font-bold" style="font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums;">30</div>
+        <div class="w-full rounded-full overflow-hidden" style="height: 6px; background: rgba(255,255,255,0.1);">
+            <div id="grace-progress-bar" style="height: 100%; width: 100%; background: var(--c-primary-fixed-dim, #00dbe9); transition: width 0.35s linear;"></div>
+        </div>
+        <div class="w-full flex flex-col gap-2 mt-2">
+            <button type="button" id="grace-snooze-btn" class="grace-btn-primary w-full rounded-full bg-button-gradient text-white font-semibold tracking-wide hover:scale-[1.02] transition-transform" data-i18n="grace_snooze">
+                Snooze +15 Minutes
+            </button>
+            <div class="flex items-center gap-2 w-full">
+                <button type="button" id="grace-cancel-btn" class="grace-btn-secondary flex-1 rounded-full font-semibold text-white transition-all" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(248, 113, 113, 0.5);" data-i18n="grace_cancel">
+                    Cancel
+                </button>
+                <button type="button" id="grace-exec-btn" class="grace-btn-secondary flex-1 rounded-full font-semibold text-on-surface-variant hover:text-white transition-all" style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);" data-i18n="grace_exec_now">
+                    Run Now
+                </button>
+            </div>
         </div>
     </div>
 </div>
 
+<!-- Theme Modal -->
+<div id="theme-modal" class="fixed inset-0 bg-[#020617]/80 backdrop-blur-sm z-[200] hidden items-center justify-center opacity-0 transition-opacity duration-300">
+    <div class="w-[310px] bg-[#1E293B] border border-primary-fixed-dim/30 rounded-2xl shadow-2xl p-5 transform scale-95 transition-transform duration-300 relative flex flex-col gap-4">
+        <button id="btn-close-theme" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+        <div>
+            <h3 class="text-white font-headline-md font-semibold text-lg" data-i18n="theme_title">Choose Theme</h3>
+            <p class="text-[11px] text-on-surface-variant mt-1" data-i18n="theme_subtitle">Customize Aether Sleep accent color.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-3" id="theme-grid"></div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/clock-picker.js"></script>
+<script src="js/modals.js"></script>
+<script src="js/profiles.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
-

@@ -1,6 +1,7 @@
-let countdownInterval;
+    let countdownInterval;
     let targetTime = null;
     let currentMinutes = 45;
+    let totalDurationSeconds = 0;
 
     const displayTimer = document.getElementById('display-timer');
     const startBtn = document.getElementById('start-btn');
@@ -12,195 +13,46 @@ let countdownInterval;
     const addPresetBtn = document.getElementById('add-preset-btn');
     const actionSelect = document.getElementById('action-select');
     const keepAwakeCheck = document.getElementById('keep-awake');
-    
+
     const smartTriggerPanel = document.getElementById('smart-trigger-panel');
     const smartType = document.getElementById('smart-type');
     const smartThreshold = document.getElementById('smart-threshold');
     const smartDuration = document.getElementById('smart-duration');
+    const smartLivePreview = document.getElementById('smart-live-preview');
+    const smartThresholdRow = document.getElementById('smart-threshold-row');
+    const smartNicRow = document.getElementById('smart-nic-row');
+    const smartNicSelect = document.getElementById('smart-nic-select');
+    const smartNicRefresh = document.getElementById('smart-nic-refresh');
+    const smartProcessRow = document.getElementById('smart-process-row');
+    const smartProcessInput = document.getElementById('smart-process-input');
+    const smartProcessSelect = document.getElementById('smart-process-select');
+    const smartProcessRefresh = document.getElementById('smart-process-refresh');
+    const smartCombinedRow = document.getElementById('smart-combined-row');
+    const combCpuCheck = document.getElementById('comb-cpu-check');
+    const combCpuVal = document.getElementById('comb-cpu-val');
+    const combGpuCheck = document.getElementById('comb-gpu-check');
+    const combGpuVal = document.getElementById('comb-gpu-val');
+    const combNetCheck = document.getElementById('comb-net-check');
+    const combNetVal = document.getElementById('comb-net-val');
 
-    actionSelect.addEventListener('change', (e) => {
-        const val = e.target.value;
-        eel.save_setting('lastAction', val)();
-        
-        if (!targetTime) {
-            let baseAction = val.replace('_timer', '').replace('_smart', '');
-            startBtn.innerText = `Start ${baseAction.charAt(0).toUpperCase() + baseAction.slice(1)}`;
-        }
-        
-        if (val.includes('_smart')) {
-            smartTriggerPanel.classList.remove('hidden');
-            smartTriggerPanel.classList.add('flex');
-            customMinutesInput.parentElement.classList.add('hidden');
-            presetContainer.parentElement.classList.add('hidden');
-        } else {
-            smartTriggerPanel.classList.add('hidden');
-            smartTriggerPanel.classList.remove('flex');
-            customMinutesInput.parentElement.classList.remove('hidden');
-            presetContainer.parentElement.classList.remove('hidden');
-        }
-    });
+    const timerModeTabs = document.getElementById('timer-mode-tabs');
+    const tabDuration = document.getElementById('tab-duration');
+    const tabClock = document.getElementById('tab-clock');
+    const timerDurationSection = document.getElementById('timer-duration-section');
+    const timerClockSection = document.getElementById('timer-clock-section');
+    const targetClockTrigger = document.getElementById('target-clock-trigger');
+    const targetClockPreview = document.getElementById('target-clock-preview');
+    const snoozeBtn = document.getElementById('snooze-btn');
 
-    const historyBtn = document.getElementById('history-btn');
-    const closeHistoryBtn = document.getElementById('close-history');
-    const historyModal = document.getElementById('history-modal');
-    const historyList = document.getElementById('history-list');
+    const graceModal = document.getElementById('grace-modal');
+    const graceDryRunBanner = document.getElementById('grace-dry-run-banner');
+    const graceActionLabel = document.getElementById('grace-action-label');
+    const graceCountdownEl = document.getElementById('grace-countdown');
+    const graceProgressBar = document.getElementById('grace-progress-bar');
+    const graceSnoozeBtn = document.getElementById('grace-snooze-btn');
+    const graceCancelBtn = document.getElementById('grace-cancel-btn');
+    const graceExecBtn = document.getElementById('grace-exec-btn');
 
-    // Theme Logic
-    const btnTheme = document.getElementById('btn-theme');
-    const themeModal = document.getElementById('theme-modal');
-    const btnCloseTheme = document.getElementById('btn-close-theme');
-    const themeGrid = document.getElementById('theme-grid');
-    
-    const themes = [
-        { id: 'cyan', name: 'Glow Cyan', color: '#00dbe9', light: '#dbfcff', gradient: 'linear-gradient(135deg, rgba(0,219,233,1) 0%, rgba(87,27,193,1) 100%)' },
-        { id: 'ruby', name: 'Ruby Red', color: '#f43f5e', light: '#ffebee', gradient: 'linear-gradient(135deg, rgba(244,63,94,1) 0%, rgba(136,19,55,1) 100%)' },
-        { id: 'emerald', name: 'Emerald Green', color: '#10b981', light: '#ecfdf5', gradient: 'linear-gradient(135deg, rgba(16,185,129,1) 0%, rgba(6,78,59,1) 100%)' },
-        { id: 'amethyst', name: 'Amethyst Purple', color: '#a855f7', light: '#faf5ff', gradient: 'linear-gradient(135deg, rgba(168,85,247,1) 0%, rgba(88,28,135,1) 100%)' },
-        { id: 'amber', name: 'Amber Gold', color: '#f59e0b', light: '#fffbeb', gradient: 'linear-gradient(135deg, rgba(245,158,11,1) 0%, rgba(120,53,15,1) 100%)' },
-        { id: 'sapphire', name: 'Sapphire Blue', color: '#3b82f6', light: '#eff6ff', gradient: 'linear-gradient(135deg, rgba(59,130,246,1) 0%, rgba(30,58,138,1) 100%)' },
-        { id: 'sakura', name: 'Sakura Pink', color: '#f472b6', light: '#fdf2f8', gradient: 'linear-gradient(135deg, rgba(244,114,182,1) 0%, rgba(190,24,93,1) 100%)' },
-        { id: 'sunset', name: 'Sunset Orange', color: '#f97316', light: '#fff7ed', gradient: 'linear-gradient(135deg, rgba(249,115,22,1) 0%, rgba(154,52,18,1) 100%)' },
-        { id: 'lime', name: 'Toxic Lime', color: '#84cc16', light: '#f7fee7', gradient: 'linear-gradient(135deg, rgba(132,204,22,1) 0%, rgba(63,98,18,1) 100%)' }
-    ];
-
-    function hexToRgb(hex) {
-        var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '0, 219, 233';
-    }
-
-    // Setup Audio Context for UI Sounds
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    
-    // Quick ESC to Close/Minimize
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            // Check if any modal is open, if so, close modal instead of app
-            if (!themeModal.classList.contains('hidden')) {
-                btnCloseTheme.click();
-            } else if (!historyModal.classList.contains('hidden')) {
-                closeHistoryBtn.click();
-            } else if (!extraPanel.classList.contains('-translate-x-full')) {
-                closeMenuBtn.click();
-            } else {
-                eel.minimize_window()();
-            }
-        }
-    });
-
-    function playClickSound() {
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.05);
-        
-        gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
-        
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.05);
-    }
-
-    function playStartSound() {
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(440, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.2);
-        
-        gain.gain.setValueAtTime(0, audioCtx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
-        
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.3);
-    }
-
-    function playCancelSound() {
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(400, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.2);
-        
-        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
-        
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.2);
-    }
-
-    function applyTheme(themeId, save = true) {
-        playClickSound();
-        const theme = themes.find(t => t.id === themeId) || themes[0];
-        const rgb = hexToRgb(theme.color);
-        const root = document.documentElement;
-        
-        root.style.setProperty('--c-primary-fixed-dim', theme.color);
-        root.style.setProperty('--c-primary', theme.light);
-        root.style.setProperty('--timer-ring', theme.color);
-        root.style.setProperty('--input-focus-border', theme.color);
-        root.style.setProperty('--select-opt-selected', theme.color);
-        root.style.setProperty('--btn-gradient', theme.gradient);
-        
-        root.style.setProperty('--panel-2-border', `rgba(${rgb}, 0.2)`);
-        root.style.setProperty('--scrollbar-thumb', `rgba(${rgb}, 0.3)`);
-        root.style.setProperty('--scrollbar-thumb-hover', `rgba(${rgb}, 0.6)`);
-        root.style.setProperty('--select-opt-hover', `rgba(${rgb}, 0.2)`);
-        
-        if (save) eel.save_setting('theme', themeId)();
-        renderThemeGrid(themeId);
-    }
-
-    function renderThemeGrid(currentThemeId) {
-        themeGrid.innerHTML = '';
-        themes.forEach(t => {
-            const btn = document.createElement('button');
-            const isActive = t.id === currentThemeId;
-            btn.className = `flex flex-col items-center gap-2 p-2 rounded-lg transition-all ${isActive ? 'bg-white/10 ring-1 ring-white/20' : 'hover:bg-white/5'}`;
-            btn.innerHTML = `
-                <div class="w-8 h-8 rounded-full shadow-lg" style="background: ${t.color}"></div>
-                <span class="text-[10px] text-center leading-tight ${isActive ? 'text-white' : 'text-on-surface-variant'}">${t.name}</span>
-            `;
-            btn.onclick = () => applyTheme(t.id);
-            themeGrid.appendChild(btn);
-        });
-    }
-
-    btnTheme.addEventListener('click', () => {
-        playClickSound();
-        themeModal.classList.remove('hidden');
-        themeModal.classList.add('flex');
-        setTimeout(() => {
-            themeModal.classList.remove('opacity-0');
-            themeModal.querySelector('div').classList.remove('scale-95');
-        }, 10);
-    });
-
-    btnCloseTheme.addEventListener('click', () => {
-        themeModal.classList.add('opacity-0');
-        themeModal.querySelector('div').classList.add('scale-95');
-        setTimeout(() => {
-            themeModal.classList.add('hidden');
-            themeModal.classList.remove('flex');
-        }, 300);
-    });
-    // History Modal & Menu Logic
     const menuBtn = document.getElementById('menu-btn');
     const closeMenuBtn = document.getElementById('close-menu');
     const extraPanel = document.getElementById('extra-panel');
@@ -209,805 +61,447 @@ let countdownInterval;
     const clearWakeBtn = document.getElementById('clear-wake-btn');
     const minimizeTrayToggle = document.getElementById('minimize-tray-toggle');
     const topmostToggle = document.getElementById('topmost-toggle');
+    const particlesToggle = document.getElementById('particles-toggle');
+    const graceToggle = document.getElementById('grace-toggle');
+    const dryRunToggle = document.getElementById('dry-run-toggle');
+    const dryRunBanner = document.getElementById('dry-run-banner');
+    const autostartToggle = document.getElementById('autostart-toggle');
+    const languageSelect = document.getElementById('language-select');
+    const exportBackupBtn = document.getElementById('export-backup-btn');
+    const importBackupBtn = document.getElementById('import-backup-btn');
+    const importBackupInput = document.getElementById('import-backup-input');
+    const resetDefaultsBtn = document.getElementById('reset-defaults-btn');
+    const graceDescText = document.getElementById('grace-desc-text');
+    const fadeoutDescText = document.getElementById('fadeout-desc-text');
+    const graceDurationPills = document.getElementById('grace-duration-pills');
+    const fadeDurationPills = document.getElementById('fade-duration-pills');
+    const armedModifiersEl = document.getElementById('armed-modifiers');
+    const appVersionLabel = document.getElementById('app-version-label');
+    const checkUpdatesBtn = document.getElementById('check-updates-btn');
+    const openGithubBtn = document.getElementById('open-github-btn');
+    const updateStatusBadge = document.getElementById('update-status-badge');
 
-    menuBtn.addEventListener('click', () => {
-        playClickSound();
-        extraPanel.classList.remove('-translate-x-full');
-    });
+    function t(key, vars) {
+        return window.AetherI18n ? window.AetherI18n.t(key, vars) : key;
+    }
 
-    closeMenuBtn.addEventListener('click', () => {
-        playClickSound();
-        extraPanel.classList.add('-translate-x-full');
-    });
+    let activeThemeRgb = '0, 219, 233';
+    let timerSubMode = 'duration';
+    let gpuAvailable = true;
+    let graceSoundPlayed = false;
+    let graceSeconds = 30;
+    let fadeDurationMinutes = 5;
+    let sensorPreviewTimer = null;
+    let activeFallbackTimer = null;
 
-    minimizeTrayToggle.addEventListener('change', () => {
-        eel.save_setting('minimizeTray', minimizeTrayToggle.checked);
-    });
+    function formatActionName(baseAction) {
+        const key = 'act_' + (baseAction || 'hibernate');
+        const translated = t(key);
+        if (translated !== key) return translated;
+        return baseAction ? baseAction.charAt(0).toUpperCase() + baseAction.slice(1) : 'Hibernate';
+    }
 
-    topmostToggle.addEventListener('change', (e) => {
-        let isTopmost = e.target.checked;
-        eel.save_setting('isTopmost', isTopmost);
-        eel.set_topmost(isTopmost);
-    });
-
-    clearWakeBtn.addEventListener('click', () => {
-        playClickSound();
-        autowakeTrigger.innerText = '--:--';
-        autowakeTrigger.dataset.value = '';
-    });
-
-    historyBtn.addEventListener('click', async () => {
-        playClickSound();
-        historyModal.classList.remove('hidden');
-        // Small delay to allow display block to apply before opacity transition
-        setTimeout(() => {
-            historyModal.classList.remove('opacity-0');
-            historyModal.querySelector('div').classList.remove('scale-95');
-            historyModal.querySelector('div').classList.add('scale-100');
-        }, 10);
-        
-        const dashboardStats = document.getElementById('dashboard-stats');
-        dashboardStats.innerHTML = '<div class="text-center py-4 text-on-surface-variant/50 text-sm col-span-3">Memuat statistik...</div>';
-        historyList.innerHTML = '<div class="text-center py-4 text-on-surface-variant/50 text-sm">Memuat riwayat...</div>';
-        
-        try {
-            const logs = await eel.get_history()();
-            const stats = await eel.get_stats()();
-            
-            dashboardStats.innerHTML = `
-                <div class="bg-primary/5 rounded-xl p-3 border border-white/5 flex flex-col items-center justify-center relative overflow-hidden group">
-                    <div class="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <span class="material-symbols-outlined text-[24px] text-primary mb-1">power_settings_new</span>
-                    <div class="text-2xl font-headline-md font-bold text-white leading-none">${stats.hibernations}</div>
-                    <div class="text-[10px] uppercase tracking-widest text-on-surface-variant mt-1">Siklus Tidur</div>
-                </div>
-                <div class="bg-primary/5 rounded-xl p-3 border border-white/5 flex flex-col items-center justify-center relative overflow-hidden group">
-                    <div class="absolute inset-0 bg-gradient-to-br from-blue-400/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <span class="material-symbols-outlined text-[24px] text-blue-400 mb-1">schedule</span>
-                    <div class="text-2xl font-headline-md font-bold text-white leading-none">${stats.hours_saved}</div>
-                    <div class="text-[10px] uppercase tracking-widest text-on-surface-variant mt-1">Jam Dihemat</div>
-                </div>
-                <div class="bg-primary/5 rounded-xl p-3 border border-white/5 flex flex-col items-center justify-center relative overflow-hidden group">
-                    <div class="absolute inset-0 bg-gradient-to-br from-green-400/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <span class="material-symbols-outlined text-[24px] text-green-400 mb-1">eco</span>
-                    <div class="text-2xl font-headline-md font-bold text-white leading-none">${stats.kwh_saved}</div>
-                    <div class="text-[10px] uppercase tracking-widest text-on-surface-variant mt-1">kWh Dihemat</div>
-                </div>
-            `;
-            
-            if (logs.length === 0) {
-                historyList.innerHTML += '<div class="text-center py-4 text-on-surface-variant/50 text-sm">Tidak ada riwayat.</div>';
-                return;
-            }
-            // Reverse so newest is top
-            logs.reverse().forEach(log => {
-                const dateObj = new Date(log.time);
-                const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const dateStr = dateObj.toLocaleDateString([], { day: '2-digit', month: 'short' });
-                
-                const item = document.createElement('div');
-                item.className = "flex gap-3 items-start border-b border-white/5 pb-3 last:border-0";
-                item.innerHTML = `
-                    <div class="text-[10px] text-primary-fixed-dim bg-primary-fixed-dim/10 px-2 py-1 rounded whitespace-nowrap mt-0.5">
-                        ${timeStr}
-                    </div>
-                    <div class="flex-1 flex flex-col">
-                        <span class="text-[13px] text-white leading-snug">${log.message}</span>
-                        <span class="text-[10px] text-on-surface-variant/50 mt-0.5">${dateStr}</span>
-                    </div>
-                `;
-                historyList.appendChild(item);
+    let toastTimer = null;
+    function showToast(message, type = 'error') {
+        let toast = document.getElementById('aether-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'aether-toast';
+            Object.assign(toast.style, {
+                position: 'fixed',
+                bottom: '20px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: '250',
+                padding: '10px 16px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: '500',
+                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.45)',
+                border: '1px solid transparent',
+                backdropFilter: 'blur(10px)',
+                transition: 'opacity 0.25s ease',
+                opacity: '0',
+                pointerEvents: 'none',
+                maxWidth: '85vw',
+                textAlign: 'center',
             });
-        } catch (e) {
-            historyList.innerHTML = '<div class="text-center py-4 text-red-400/80 text-sm">Gagal memuat riwayat.</div>';
+            document.body.appendChild(toast);
         }
-    });
-
-    closeHistoryBtn.addEventListener('click', () => {
-        playClickSound();
-        historyModal.classList.add('opacity-0');
-        historyModal.querySelector('div').classList.remove('scale-100');
-        historyModal.querySelector('div').classList.add('scale-95');
-        setTimeout(() => {
-            historyModal.classList.add('hidden');
-        }, 300);
-    });
-
-    historyModal.addEventListener('click', (e) => {
-        if (e.target === historyModal) {
-            closeHistoryBtn.click();
+        toast.textContent = message;
+        if (type === 'info') {
+            toast.style.background = 'rgba(15, 23, 42, 0.94)';
+            toast.style.borderColor = `rgba(${activeThemeRgb}, 0.5)`;
+            toast.style.color = '#e0f7fa';
+        } else {
+            toast.style.background = 'rgba(127, 29, 29, 0.94)';
+            toast.style.borderColor = 'rgba(248, 113, 113, 0.55)';
+            toast.style.color = '#fee2e2';
         }
-    });
+        toast.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 4000);
+    }
 
     function updateDisplay(m, s) {
-        let timeStr = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        let timeStr;
+        if (m >= 60) {
+            const h = Math.floor(m / 60);
+            const remM = m % 60;
+            timeStr = `${String(h).padStart(2, '0')}:${String(remM).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            displayTimer.style.fontSize = '46px';
+        } else {
+            timeStr = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            displayTimer.style.fontSize = '';
+        }
         displayTimer.innerText = timeStr;
-        if (targetTime && targetTime !== "smart") {
+        if (targetTime && targetTime !== 'smart' && targetTime !== 'grace') {
             document.title = `${timeStr} - Power Timer`;
         } else {
-            document.title = "Power Timer - Aether Sleep";
+            document.title = 'Power Timer - Aether Sleep';
         }
     }
 
-    function setDuration(m) {
-        if(targetTime) return; 
+    function updateTargetClockPreview() {
+        if (!targetClockTrigger || !targetClockPreview) return;
+        const val = targetClockTrigger.dataset.value || '23:30';
+        const parts = val.split(':');
+        if (parts.length !== 2) return;
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        if (Number.isNaN(h) || Number.isNaN(m)) return;
+        const now = new Date();
+        const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+        if (target <= now) target.setDate(target.getDate() + 1);
+        const diffMins = Math.max(1, Math.round((target - now) / 60000));
+        const hrs = Math.floor(diffMins / 60);
+        const mins = diffMins % 60;
+        const durText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} ${t('minutes_word')}`;
+        const dayHint = target.getDate() !== now.getDate() ? t('tomorrow') : '';
+        targetClockPreview.textContent = t('target_clock_preview', { time: val, day: dayHint, dur: durText });
+        if (!targetTime && timerSubMode === 'clock' && !actionSelect.value.includes('_smart')) {
+            displayTimer.style.fontSize = '';
+            displayTimer.innerText = val;
+            statusLabel.innerText = t('status_target_clock');
+        }
+    }
+
+    function setTimerSubMode(subMode, save = true) {
+        timerSubMode = subMode === 'clock' ? 'clock' : 'duration';
+        const isSmart = actionSelect.value.includes('_smart');
+        if (timerSubMode === 'clock') {
+            tabClock.style.background = '';
+            tabClock.classList.add('text-white', 'tab-active-themed');
+            tabClock.classList.remove('text-on-surface-variant');
+            tabDuration.style.background = 'transparent';
+            tabDuration.classList.remove('text-white', 'tab-active-themed');
+            tabDuration.classList.add('text-on-surface-variant');
+            if (!isSmart) {
+                timerDurationSection.classList.add('hidden');
+                timerDurationSection.classList.remove('flex');
+                timerClockSection.classList.remove('hidden');
+                timerClockSection.classList.add('flex');
+                updateTargetClockPreview();
+            }
+        } else {
+            tabDuration.style.background = '';
+            tabDuration.classList.add('text-white', 'tab-active-themed');
+            tabDuration.classList.remove('text-on-surface-variant');
+            tabClock.style.background = 'transparent';
+            tabClock.classList.remove('text-white', 'tab-active-themed');
+            tabClock.classList.add('text-on-surface-variant');
+            if (!isSmart) {
+                timerClockSection.classList.add('hidden');
+                timerClockSection.classList.remove('flex');
+                timerDurationSection.classList.remove('hidden');
+                timerDurationSection.classList.add('flex');
+                if (!targetTime) {
+                    statusLabel.innerText = t('status_ready');
+                    updateDisplay(currentMinutes, 0);
+                }
+            }
+        }
+        if (save) AetherAPI.updateSettings({ timerSubMode });
+    }
+
+    function setDuration(m, save = true) {
+        if (targetTime) return;
         currentMinutes = m;
-        updateDisplay(m, 0);
-        
-        // Highlight active preset
-        const btns = document.querySelectorAll('.preset-btn');
-        btns.forEach(btn => {
-            if(parseInt(btn.innerText) === m) {
-                btn.className = "preset-btn glass-panel-2 px-5 py-2 rounded-full font-label-md text-primary border-primary-fixed-dim transition-all duration-300 shadow-[0_0_15px_rgba(0,219,233,0.3)] transform scale-[1.05]";
+        if (!actionSelect.value.includes('_smart') && timerSubMode !== 'clock') {
+            updateDisplay(m, 0);
+        }
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            if (parseInt(btn.innerText, 10) === m) {
+                btn.className = 'preset-btn active glass-panel-2 px-5 py-2 rounded-full font-label-md text-primary border-primary-fixed-dim transition-all duration-300 transform scale-[1.05]';
             } else {
-                btn.className = "preset-btn glass-panel-1 px-5 py-2 rounded-full font-label-md text-on-surface-variant hover:text-white hover:border-primary-fixed-dim/50 hover:bg-[#1E293B]/60 transition-all duration-300 hover:shadow-[0_0_15px_rgba(0,219,233,0.15)] transform hover:scale-[1.02]";
+                btn.className = 'preset-btn glass-panel-1 px-5 py-2 rounded-full font-label-md text-on-surface-variant hover:text-white hover:border-primary-fixed-dim/50 hover:bg-[#1E293B]/60 transition-all duration-300 transform hover:scale-[1.02]';
             }
         });
-        
-        ring.style.strokeDashoffset = 0; // reset ring to full visually
+        ring.style.strokeDashoffset = 0;
+        if (save) AetherAPI.updateSettings({ lastDurationMinutes: m });
     }
 
     function renderPresets(presets) {
         presetContainer.innerHTML = '';
         presets.forEach(minutes => {
             const btn = document.createElement('button');
-            btn.className = "preset-btn glass-panel-1 px-5 py-2 rounded-full font-label-md text-on-surface-variant hover:text-white hover:border-primary-fixed-dim/50 hover:bg-[#1E293B]/60 transition-all duration-300 hover:shadow-[0_0_15px_rgba(0,219,233,0.15)] transform hover:scale-[1.02]";
+            btn.className = 'preset-btn glass-panel-1 px-5 py-2 rounded-full font-label-md text-on-surface-variant hover:text-white hover:border-primary-fixed-dim/50 hover:bg-[#1E293B]/60 transition-all duration-300 transform hover:scale-[1.02]';
             btn.innerText = `${minutes}m`;
-            
-            // Left click to select
             btn.addEventListener('click', () => {
-                playClickSound();
+                AetherAudio.click();
+                if (customMinutesInput && customMinutesInput.value !== '') {
+                    customMinutesInput.value = '';
+                    AetherAPI.updateSettings({ lastCustomMinutes: '' });
+                }
                 setDuration(minutes);
             });
-            
-            // Right click to remove
             btn.addEventListener('contextmenu', async (e) => {
                 e.preventDefault();
-                if(targetTime) return;
-                playClickSound();
-                
-                // Visual feedback (fade out)
+                if (targetTime) return;
+                AetherAudio.click();
                 btn.style.transform = 'scale(0.8)';
                 btn.style.opacity = '0';
-                
                 setTimeout(async () => {
-                    const newPresets = await eel.remove_preset(minutes)();
-                    renderPresets(newPresets);
-                }, 200);
+                    const res = await AetherAPI.removePreset(minutes);
+                    if (res && Array.isArray(res.presets)) renderPresets(res.presets);
+                }, 180);
             });
-            
             presetContainer.appendChild(btn);
         });
-        // Set initial duration to the first preset if exists, else 45
-        if(presets.length > 0 && !targetTime) {
-            setDuration(presets[0]);
-        } else if (presets.length === 0 && !targetTime) {
-            setDuration(45);
-        }
-    }
-
-    customMinutesInput.addEventListener('input', (e) => {
-        if(targetTime) return;
-        const val = parseInt(e.target.value);
-        if(!isNaN(val) && val > 0) {
-            setDuration(val);
-        }
-    });
-
-    // Save custom minutes on input
-    customMinutesInput.addEventListener('input', (e) => {
-        eel.save_setting('lastCustomMinutes', e.target.value)();
-    });
-
-    addPresetBtn.addEventListener('click', async () => {
-        if(targetTime) return;
-        playClickSound();
-        const val = parseInt(customMinutesInput.value);
-        if(!isNaN(val) && val > 0) {
-            customMinutesInput.classList.remove('border-red-400');
-            const newPresets = await eel.add_preset(val)();
-            renderPresets(newPresets);
-            customMinutesInput.value = '';
-        } else {
-            // Visual validation error
-            customMinutesInput.classList.add('border-red-400');
-            setTimeout(() => {
-                customMinutesInput.classList.remove('border-red-400');
-            }, 1500);
-        }
-    });
-
-    // Clock Picker Logic
-    let clockMode = 'hours';
-    let clockHour = 7;
-    let clockMinute = 0;
-    let isPM = false;
-
-    const clockModal = document.getElementById('clock-picker-modal');
-    const clockHH = document.getElementById('clock-hh');
-    const clockMM = document.getElementById('clock-mm');
-    const clockNumbers = document.getElementById('clock-numbers');
-    const clockHand = document.getElementById('clock-hand');
-    const clockAMPM = document.getElementById('clock-ampm');
-
-    function closeClockModal() {
-        clockModal.classList.add('opacity-0');
-        clockModal.querySelector('div').classList.remove('scale-100');
-        clockModal.querySelector('div').classList.add('scale-95');
-        setTimeout(() => clockModal.classList.add('hidden'), 300);
-    }
-
-    autowakeTrigger.addEventListener('click', () => {
-        try {
-            if (autowakeTrigger.dataset.value) {
-                let [h, m] = autowakeTrigger.dataset.value.split(':');
-                clockHour = parseInt(h);
-                clockMinute = parseInt(m);
-            } else {
-                clockHour = 7;
-                clockMinute = 0;
+        if (!targetTime) {
+            if (!Number.isFinite(currentMinutes) || currentMinutes < 1) {
+                currentMinutes = presets.length > 0 ? presets[0] : 45;
             }
-            isPM = clockHour >= 12;
-            
-            clockModal.classList.remove('hidden');
-            setTimeout(() => {
-                clockModal.classList.remove('opacity-0');
-                clockModal.querySelector('div').classList.remove('scale-95');
-                clockModal.querySelector('div').classList.add('scale-100');
-            }, 10);
-            setClockMode('hours');
-            updateClockDisplay();
+            setDuration(currentMinutes, false);
+        }
+    }
+
+    function syncSensorPreviewPolling() {
+        const shouldPoll = !targetTime && !document.hidden && !smartTriggerPanel.classList.contains('hidden');
+        if (shouldPoll && !sensorPreviewTimer) {
+            updateLiveSensorPreview();
+            sensorPreviewTimer = setInterval(updateLiveSensorPreview, 2000);
+        } else if (!shouldPoll && sensorPreviewTimer) {
+            clearInterval(sensorPreviewTimer);
+            sensorPreviewTimer = null;
+        }
+    }
+
+    async function updateLiveSensorPreview() {
+        if (!smartLivePreview || targetTime || document.hidden || smartTriggerPanel.classList.contains('hidden')) return;
+        try {
+            const stype = smartType.value || 'network';
+            const extra = (stype === 'process' && smartProcessInput) ? smartProcessInput.value.trim() : '';
+            if (stype === 'process' && !extra) {
+                smartLivePreview.textContent = t('type_proc_hint');
+                return;
+            }
+            const data = await AetherAPI.getTelemetry(stype, extra);
+            if (!data || !data.available || data.value === null) {
+                smartLivePreview.textContent = `${t('smart_now_prefix')} N/A`;
+                return;
+            }
+            if (stype === 'battery') {
+                smartLivePreview.textContent = `${t('smart_now_prefix')} ${data.value}%${data.plugged ? ` (${t('plugged')})` : ''}`;
+            } else if (stype === 'process') {
+                smartLivePreview.textContent = data.running ? t('running_cnt', { n: data.value }) : t('not_running');
+            } else if (stype === 'combined') {
+                const gpuPart = data.gpu !== null && data.gpu !== undefined ? ` | G:${data.gpu}%` : '';
+                smartLivePreview.textContent = `C:${data.cpu}%${gpuPart} | N:${data.network}`;
+            } else {
+                smartLivePreview.textContent = `${t('smart_now_prefix')} ${data.value} ${data.unit}`;
+            }
+        } catch (e) {}
+    }
+
+    async function loadRunningProcesses(showFeedback = false) {
+        if (!smartProcessSelect) return;
+        try {
+            const procs = await AetherAPI.listRunningProcesses();
+            smartProcessSelect.innerHTML = `<option value="">${t('smart_process_pick')}</option>`;
+            if (Array.isArray(procs)) {
+                procs.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p;
+                    opt.textContent = p;
+                    smartProcessSelect.appendChild(opt);
+                });
+            }
+            if (showFeedback) showToast(`Process list updated (${procs ? procs.length : 0} apps).`, 'info');
         } catch (e) {
-            alert("Error in click: " + e.message);
-        }
-    });
-
-    clockAMPM.addEventListener('click', () => {
-        isPM = !isPM;
-        clockAMPM.innerText = isPM ? "PM" : "AM";
-        if (isPM && clockHour < 12) clockHour += 12;
-        if (!isPM && clockHour >= 12) clockHour -= 12;
-    });
-
-    function setClockMode(mode) {
-        clockMode = mode;
-        clockNumbers.innerHTML = '';
-        
-        if (mode === 'hours') {
-            clockHH.classList.add('text-primary');
-            clockHH.classList.remove('text-on-surface-variant');
-            clockMM.classList.remove('text-primary');
-            clockMM.classList.add('text-on-surface-variant');
-            
-            for(let i=1; i<=12; i++) {
-                createClockNumber(i, i, 90);
-            }
-            
-            let h = clockHour % 12;
-            if (h === 0) h = 12;
-            setHandAngle(h * 30);
-        } else {
-            clockMM.classList.add('text-primary');
-            clockMM.classList.remove('text-on-surface-variant');
-            clockHH.classList.remove('text-primary');
-            clockHH.classList.add('text-on-surface-variant');
-            
-            for(let i=0; i<60; i+=5) {
-                createClockNumber(i === 0 ? "00" : i, i, 90);
-            }
-            
-            setHandAngle(clockMinute * 6);
+            if (showFeedback) showToast('Failed to load running processes.', 'error');
         }
     }
 
-    function createClockNumber(text, value, radius) {
-        const num = document.createElement('div');
-        num.className = "absolute w-[32px] h-[32px] flex items-center justify-center text-[15px] font-semibold rounded-full cursor-pointer hover:bg-primary/20 hover:text-primary transition-colors text-white z-20";
-        num.innerText = text;
-        
-        let angle = clockMode === 'hours' ? (value * 30) - 90 : (value * 6) - 90;
-        const rad = angle * (Math.PI / 180);
-        const x = Math.cos(rad) * radius;
-        const y = Math.sin(rad) * radius;
-        
-        num.style.left = `calc(50% + ${x}px - 16px)`;
-        num.style.top = `calc(50% + ${y}px - 16px)`;
-        
-        num.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (clockMode === 'hours') {
-                let h = value;
-                if (isPM && h < 12) h += 12;
-                if (!isPM && h === 12) h = 0;
-                clockHour = h;
-                setHandAngle(value * 30);
-                updateClockDisplay();
-                setTimeout(() => setClockMode('minutes'), 300);
+    function populateNetworkInterfaces(nics, selectedId) {
+        if (!smartNicSelect) return;
+        const list = Array.isArray(nics) && nics.length > 0
+            ? nics
+            : [{ id: 'all_physical', label: t('smart_nic_all_physical'), is_up: true, physical: true }];
+        const validIds = new Set(list.map(n => n.id));
+        const chosen = (selectedId && validIds.has(selectedId)) ? selectedId : 'all_physical';
+        smartNicSelect.innerHTML = '';
+        list.forEach(n => {
+            const opt = document.createElement('option');
+            opt.value = n.id;
+            if (n.id === 'all_physical') {
+                opt.textContent = t('smart_nic_all_physical');
             } else {
-                clockMinute = value;
-                setHandAngle(value * 6);
-                updateClockDisplay();
+                const tags = [];
+                if (!n.is_up) tags.push('Down');
+                if (!n.physical) tags.push('Virtual');
+                opt.textContent = tags.length ? `${n.label} (${tags.join(', ')})` : n.label;
             }
+            smartNicSelect.appendChild(opt);
         });
-        
-        clockNumbers.appendChild(num);
+        smartNicSelect.value = chosen;
     }
 
-    function setHandAngle(deg) {
-        clockHand.style.transform = `rotate(${deg}deg)`;
-    }
-
-    function updateClockDisplay() {
-        let displayH = clockHour % 12;
-        if (displayH === 0) displayH = 12;
-        clockHH.innerText = String(displayH).padStart(2, '0');
-        clockMM.innerText = String(clockMinute).padStart(2, '0');
-        clockAMPM.innerText = clockHour >= 12 ? "PM" : "AM";
-        isPM = clockHour >= 12;
-    }
-
-    clockHH.addEventListener('click', () => setClockMode('hours'));
-    clockMM.addEventListener('click', () => setClockMode('minutes'));
-
-    document.getElementById('clock-cancel').addEventListener('click', closeClockModal);
-    document.getElementById('clock-ok').addEventListener('click', () => {
-        let finalHH = String(clockHour).padStart(2, '0');
-        let finalMM = String(clockMinute).padStart(2, '0');
-        autowakeTrigger.innerText = `${finalHH}:${finalMM}`;
-        autowakeTrigger.dataset.value = `${finalHH}:${finalMM}`;
-        closeClockModal();
-    });
-
-    let totalDurationSeconds = 0;
-
-    eel.expose(sync_cancel_from_backend);
-    function sync_cancel_from_backend() {
-        if (targetTime) {
-            clearInterval(countdownInterval);
-            targetTime = null;
-            let selectedAction = actionSelect.value.replace('_timer', '').replace('_smart', '');
-            startBtn.innerText = `Start ${selectedAction.charAt(0).toUpperCase() + selectedAction.slice(1)}`;
-            statusLabel.innerText = "READY";
-            pulseRing.classList.remove('animate-pulse');
-            ring.classList.add('opacity-30');
-            ring.classList.remove('glow-active');
-            displayTimer.classList.remove('text-[36px]', 'tracking-normal');
-            displayTimer.classList.add('text-[64px]', 'tracking-tighter');
-            setInputsDisabled(false);
-            document.title = "Power Timer - Aether Sleep";
-        }
-    }
-
-    function startCountdownTimer(baseAction) {
-        clearInterval(countdownInterval);
-        countdownInterval = setInterval(() => {
-            const now = new Date();
-            const diff = targetTime - now;
-            if (diff <= 0) {
-                clearInterval(countdownInterval);
-                updateDisplay(0, 0);
-                // Do NOT call eel.execute_action() here.
-                // Backend background_timer_loop is the single source of truth for execution.
-                // The global poller will detect backend state=idle and reset the UI.
-            } else {
-                const totalSeconds = Math.floor(diff / 1000);
-                const m = Math.floor(totalSeconds / 60);
-                const s = totalSeconds % 60;
-                updateDisplay(m, s);
-                
-                // Calculate percentage remaining (1.0 to 0.0)
-                const pct = totalDurationSeconds > 0 ? (totalSeconds / totalDurationSeconds) : 0;
-                ring.style.strokeDashoffset = 880 - (880 * pct);
-            }
-        }, 1000);
-    }
-
-    let isToggling = false;
-    async function toggleSleep() {
-        if (isToggling) return;
-        isToggling = true;
-        startBtn.classList.add('opacity-50', 'pointer-events-none');
-        
+    async function refreshNetworkInterfaces(showFeedback = false) {
+        if (!smartNicSelect) return;
+        const current = smartNicSelect.value || 'all_physical';
         try {
-            if (targetTime) {
-                // Cancel
-                await eel.cancel()();
-                clearInterval(countdownInterval);
-                targetTime = null;
-                let selectedAction = actionSelect.value.replace('_timer', '').replace('_smart', '');
-                startBtn.innerText = `Start ${selectedAction.charAt(0).toUpperCase() + selectedAction.slice(1)}`;
-                statusLabel.innerText = "READY";
-                pulseRing.classList.remove('animate-pulse');
-                ring.style.strokeDashoffset = 0;
-                ring.classList.add('opacity-30');
-                ring.classList.remove('glow-active');
-                displayTimer.classList.remove('text-[36px]', 'tracking-normal');
-                displayTimer.classList.add('text-[64px]', 'tracking-tighter');
-                setDuration(currentMinutes);
-                document.title = "Power Timer - Aether Sleep";
-                
-                // Re-enable inputs
-                setInputsDisabled(false);
-            } else {
-                // Start
-                let selectedAction = actionSelect.value;
-                let mode = "timer";
-                let baseAction = selectedAction.replace('_timer', '').replace('_smart', '');
-                
-                if (selectedAction.includes("_smart")) {
-                    mode = "smart";
-                }
-                
-                const prevent = keepAwakeCheck.checked;
-                if (!prevent) {
-                    alert("Harap pastikan pekerjaan Anda sudah disimpan!");
-                    // Jangan return langsung dari try, biarkan ke finally
-                    return;
-                }
-                
-                const res = await eel.schedule(
-                    currentMinutes, 
-                    baseAction, 
-                    prevent, 
-                    mode,
-                    smartType.value,
-                    smartThreshold.value,
-                    smartDuration.value,
-                    fadeoutToggle.checked,
-                    autowakeTrigger.dataset.value,
-                    "" // discordWebhook removed
-                )();
-                
-                if (res.status === "success") {
-                    targetTime = mode === "timer" ? new Date(res.target_time) : "smart";
-                    startBtn.innerText = `Cancel ${baseAction.charAt(0).toUpperCase() + baseAction.slice(1)}`;
-                    statusLabel.innerText = "RUNNING";
-                    pulseRing.classList.add('animate-pulse');
-                    ring.classList.remove('opacity-30');
-                    ring.classList.add('glow-active');
-                    
-                    // Disable inputs
-                    setInputsDisabled(true);
-                    
-                    if (mode === "timer") {
-                        totalDurationSeconds = currentMinutes * 60;
-                        startCountdownTimer(baseAction);
-                    } else {
-                        // Smart mode visual
-                        displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
-                        displayTimer.classList.add('text-[36px]', 'tracking-normal');
-                        displayTimer.innerText = "MONITORING";
-                        statusLabel.innerText = "SMART TRIGGER";
-                        ring.style.strokeDashoffset = 0; // Filled visually to indicate active tracking
-                    }
-                }
-            }
-        } finally {
-            isToggling = false;
-            startBtn.classList.remove('opacity-50', 'pointer-events-none');
-        }
-    }
-
-    startBtn.addEventListener('click', toggleSleep);
-
-    async function initialize() {
-        try {
-            // Load theme first
-            const savedTheme = await eel.get_setting('theme', 'cyan')();
-            applyTheme(savedTheme, false);
-            
-            await restoreSettings();
-            
-            const stats = await eel.get_stats()();
-            
-            // Check if there is an existing schedule running
-            const existing = await eel.check_existing_schedule()();
-            
-            if (existing) {
-                let baseAction = existing.action;
-                if (existing.mode === "timer" && existing.target_time) {
-                    targetTime = new Date(existing.target_time);
-                    totalDurationSeconds = existing.total_duration || (currentMinutes * 60);
-                } else {
-                    targetTime = "smart";
-                    displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
-                    displayTimer.classList.add('text-[36px]', 'tracking-normal');
-                    displayTimer.innerText = "MONITORING";
-                    
-                    // set selects based on config
-                    if (existing.smart_config) {
-                        smartType.value = existing.smart_config.type || "network";
-                        smartThreshold.value = existing.smart_config.threshold || 50;
-                        smartDuration.value = (existing.smart_config.duration / 60) || 5;
-                    }
-                    actionSelect.value = baseAction + "_smart";
-                    actionSelect.dispatchEvent(new Event('change'));
-                    
-                    statusLabel.innerText = "SMART TRIGGER";
-                    ring.style.strokeDashoffset = 0;
-                }
-                
-                if (existing.extra_config) {
-                    fadeoutToggle.checked = existing.extra_config.fade_out || false;
-                    if (existing.extra_config.wake_time) {
-                        autowakeTrigger.dataset.value = existing.extra_config.wake_time;
-                        autowakeTrigger.innerText = existing.extra_config.wake_time;
-                    }
-                }
-                
-                startBtn.innerText = `Cancel ${baseAction.charAt(0).toUpperCase() + baseAction.slice(1)}`;
-                statusLabel.innerText = existing.mode === "smart" ? "SMART TRIGGER" : "RUNNING";
-                pulseRing.classList.add('animate-pulse');
-                ring.classList.remove('opacity-30');
-                ring.classList.add('glow-active');
-                
-                // Disable inputs
-                setInputsDisabled(true);
-                
-                if (existing.mode === "timer" && existing.target_time) {
-                    startCountdownTimer(baseAction);
-                }
-                
-                // Render presets but they will be non-clickable visually
-                const presets = await eel.get_presets()();
-                renderPresets(presets);
-                    
-                } else {
-                    statusLabel.innerText = "READY";
-                    pulseRing.classList.remove('animate-pulse');
-                    ring.classList.add('opacity-30');
-                    ring.classList.remove('glow-active');
-                    displayTimer.classList.remove('text-[36px]', 'tracking-normal');
-                    displayTimer.classList.add('text-[64px]', 'tracking-tighter');
-                    const presets = await eel.get_presets()();
-                    renderPresets(presets);
-                }
-            } catch (e) {
-                console.error(e);
-                renderPresets([15, 30, 45, 60]);
-            }
-    }
-
-    async function restoreSettings() {
-        let fadeOut = await eel.get_setting('fadeOut', false)();
-        fadeoutToggle.checked = fadeOut;
-
-        let minimizeTray = await eel.get_setting('minimizeTray', true)();
-        minimizeTrayToggle.checked = minimizeTray;
-
-        let isTopmost = await eel.get_setting('isTopmost', false)();
-        topmostToggle.checked = isTopmost;
-        if (isTopmost) eel.set_topmost(true);
-        
-        let lastAction = await eel.get_setting('lastAction', 'hibernate')();
-        actionSelect.value = lastAction;
-        const actionOptions = document.querySelectorAll('#action-select-container .custom-select-option');
-        const selectedOpt = Array.from(actionOptions).find(o => o.dataset.value === lastAction);
-        if (selectedOpt) {
-            document.querySelector('#action-select-container .custom-select-trigger span').innerText = selectedOpt.innerText;
-            actionOptions.forEach(o => o.classList.remove('selected'));
-            selectedOpt.classList.add('selected');
-        }
-        actionSelect.dispatchEvent(new Event('change'));
-        
-        let lastCustomMinutes = await eel.get_setting('lastCustomMinutes', '')();
-        if (lastCustomMinutes) {
-            customMinutesInput.value = lastCustomMinutes;
-        }
-    }
-    
-    // Listen for Eel ready
-    window.addEventListener("DOMContentLoaded", () => {
-        setupCustomSelect('action-select');
-        setupCustomSelect('smart-type');
-        initialize();
-    });
-    
-    // Custom Select Logic
-    function setupCustomSelect(selectId) {
-        const selectContainer = document.getElementById(selectId + '-container');
-        if (!selectContainer) return;
-        const trigger = selectContainer.querySelector('.custom-select-trigger');
-        const options = selectContainer.querySelectorAll('.custom-select-option');
-        const hiddenInput = document.getElementById(selectId);
-        
-        trigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            document.querySelectorAll('.custom-select-container').forEach(c => {
-                if (c !== selectContainer) c.classList.remove('open');
-            });
-            selectContainer.classList.toggle('open');
-        });
-        
-        options.forEach(opt => {
-            opt.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const val = opt.dataset.value;
-                const text = opt.innerText;
-                
-                hiddenInput.value = val;
-                trigger.querySelector('span').innerText = text;
-                
-                options.forEach(o => o.classList.remove('selected'));
-                opt.classList.add('selected');
-                
-                selectContainer.classList.remove('open');
-                
-                // Process autocomplete logic
-                if (selectId === 'smart-type') {
-                    const thresholdInput = document.getElementById('smart-threshold');
-                    const targetLabel = document.getElementById('smart-target-label');
-                    const helperText = document.getElementById('smart-helper-text');
-                    
-                    if (val === 'network') {
-                        targetLabel.innerText = "Batas:";
-                        thresholdInput.placeholder = "50";
-                        if (!thresholdInput.value || ['15', '20'].includes(thresholdInput.value)) thresholdInput.value = '50';
-                        if (helperText) helperText.innerText = "Memicu saat traffic download/upload < batas ini secara stabil.";
-                    } else if (val === 'cpu') {
-                        targetLabel.innerText = "Batas (%):";
-                        thresholdInput.placeholder = "15";
-                        if (!thresholdInput.value || ['50', '20'].includes(thresholdInput.value)) thresholdInput.value = '15';
-                        if (helperText) helperText.innerText = "Memicu saat penggunaan CPU stabil di bawah batas ini.";
-                    } else if (val === 'gpu') {
-                        targetLabel.innerText = "Batas (%):";
-                        thresholdInput.placeholder = "15";
-                        if (!thresholdInput.value || ['50', '20'].includes(thresholdInput.value)) thresholdInput.value = '15';
-                        if (helperText) helperText.innerText = "Memicu saat proses render/tugas GPU selesai (penggunaan < batas).";
-                    } else if (val === 'battery') {
-                        targetLabel.innerText = "Batas (%):";
-                        thresholdInput.placeholder = "20";
-                        if (!thresholdInput.value || ['50', '15'].includes(thresholdInput.value)) thresholdInput.value = '20';
-                        if (helperText) helperText.innerText = "Memicu saat laptop menggunakan baterai dan kapasitas < batas ini.";
-                    }
-                }
-                
-                // Trigger change event manually
-                hiddenInput.dispatchEvent(new Event('change'));
-            });
-        });
-        
-        // Init state based on input value if needed
-        const initVal = hiddenInput.value;
-        if (initVal) {
-            const selectedOpt = Array.from(options).find(o => o.dataset.value === initVal);
-            if (selectedOpt) {
-                trigger.querySelector('span').innerText = selectedOpt.innerText;
-                options.forEach(o => o.classList.remove('selected'));
-                selectedOpt.classList.add('selected');
-            }
-        }
-    }
-    
-    document.addEventListener('click', () => {
-        document.querySelectorAll('.custom-select-container').forEach(c => c.classList.remove('open'));
-    });
-    
-    // Keyboard Shortcuts
-    document.addEventListener('keydown', (e) => {
-        // Prevent triggering if user is typing in an input field
-        if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-            e.preventDefault(); // Prevent page scrolling
-            toggleSleep();
-        }
-    });
-    
-    
-    // Global Poller for Syncing with Backend
-    setInterval(async () => {
-        try {
-            const state = await eel.get_current_state()();
-            if (state.status === "idle") {
-                if (targetTime) {
-                    // Backend was cancelled or finished, reset UI
-                    targetTime = null;
-                    clearInterval(countdownInterval);
-                    let selectedAction = actionSelect.value.replace('_timer', '').replace('_smart', '');
-                    startBtn.innerText = `Start ${selectedAction.charAt(0).toUpperCase() + selectedAction.slice(1)}`;
-                    statusLabel.innerText = "READY";
-                    pulseRing.classList.remove('animate-pulse');
-                    ring.style.strokeDashoffset = 0;
-                    ring.classList.add('opacity-30');
-                    ring.classList.remove('glow-active');
-                    displayTimer.classList.remove('text-[36px]', 'tracking-normal');
-                    displayTimer.classList.add('text-[64px]', 'tracking-tighter');
-                    setInputsDisabled(false);
-                    setDuration(currentMinutes); 
-                    document.title = "Power Timer - Aether Sleep";
-                }
-            } else if (state.status === "running" && state.mode === "smart" && state.smart_data) {
-                const sd = state.smart_data;
-                const unit = sd.type === 'network' ? 'KB/s' : '%';
-                
-                // Display current value in main timer ring
-                displayTimer.innerText = `${sd.current_value}${unit}`;
-                displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
-                displayTimer.classList.add('text-[36px]', 'tracking-normal');
-                
-                const idleM = Math.floor(sd.consecutive_idle / 60);
-                const idleS = Math.floor(sd.consecutive_idle % 60);
-                const durM = Math.floor(sd.duration / 60);
-                const durS = Math.floor(sd.duration % 60);
-                const timeStr = `${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')} / ${String(durM).padStart(2, '0')}:${String(durS).padStart(2, '0')}`;
-                
-                if (sd.is_idle) {
-                    statusLabel.innerText = `IDLE: ${timeStr}`;
-                } else {
-                    statusLabel.innerText = `BUSY (>${sd.threshold}${unit}) | RESET: ${timeStr}`;
-                }
-                
-                // Progress ring fills up based on idle time towards target duration
-                const pct = sd.duration > 0 ? Math.min(1.0, sd.consecutive_idle / sd.duration) : 0;
-                ring.style.strokeDashoffset = 880 - (880 * pct);
-                document.title = `${sd.current_value}${unit} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
-            }
-            // If running, we let the local countdownInterval handle the smooth UI updates
+            const nics = await AetherAPI.listNetworkInterfaces();
+            populateNetworkInterfaces(nics, current);
+            if (showFeedback) showToast(t('toast_nic_refreshed', { n: Array.isArray(nics) ? nics.length : 1 }), 'info');
         } catch (e) {
-            // ignore eel connection errors during shutdown
+            if (showFeedback) showToast('Failed to load network adapters.', 'error');
         }
-    }, 1000);
-    
-    // Live Wallpaper Particle Effect
-    const canvas = document.getElementById('particle-canvas');
-    const ctx = canvas.getContext('2d');
-    let particles = [];
-    
-    function resizeCanvas() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
     }
-    
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-    
-    class Particle {
-        constructor() {
-            this.x = Math.random() * canvas.width;
-            this.y = Math.random() * canvas.height;
-            this.size = Math.random() * 2 + 0.5;
-            this.speedY = Math.random() * -0.5 - 0.1;
-            this.speedX = (Math.random() - 0.5) * 0.2;
-            this.opacity = Math.random() * 0.5 + 0.1;
+
+    function syncDryRunUI() {
+        const isDry = !!(dryRunToggle && dryRunToggle.checked);
+        if (dryRunBanner) dryRunBanner.classList.toggle('hidden', !isDry);
+        if (graceDryRunBanner) graceDryRunBanner.classList.toggle('hidden', !isDry);
+    }
+
+    function syncSmartTypeUI(val) {
+        const targetLabel = document.getElementById('smart-target-label');
+        const helperText = document.getElementById('smart-helper-text');
+        if (smartThresholdRow) {
+            smartThresholdRow.classList.toggle('hidden', val === 'process' || val === 'combined');
+            smartThresholdRow.classList.toggle('flex', val !== 'process' && val !== 'combined');
         }
-        update() {
-            this.y += this.speedY;
-            this.x += this.speedX;
-            if (this.y < 0) {
-                this.y = canvas.height;
-                this.x = Math.random() * canvas.width;
+        if (smartNicRow) {
+            const showNic = val === 'network' || val === 'combined';
+            smartNicRow.classList.toggle('hidden', !showNic);
+            smartNicRow.classList.toggle('flex', showNic);
+        }
+        if (smartProcessRow) {
+            smartProcessRow.classList.toggle('hidden', val !== 'process');
+            smartProcessRow.classList.toggle('flex', val === 'process');
+        }
+        if (smartCombinedRow) {
+            smartCombinedRow.classList.toggle('hidden', val !== 'combined');
+            smartCombinedRow.classList.toggle('flex', val === 'combined');
+        }
+        if (val === 'network') {
+            targetLabel.innerText = t('smart_limit_label');
+            smartThreshold.placeholder = '50';
+            if (!smartThreshold.value || ['15', '20'].includes(smartThreshold.value)) smartThreshold.value = '50';
+            if (helperText) helperText.innerText = t('smart_help_network');
+        } else if (val === 'cpu') {
+            targetLabel.innerText = t('smart_limit_pct');
+            smartThreshold.placeholder = '15';
+            if (!smartThreshold.value || ['50', '20'].includes(smartThreshold.value)) smartThreshold.value = '15';
+            if (helperText) helperText.innerText = t('smart_help_cpu');
+        } else if (val === 'gpu') {
+            targetLabel.innerText = t('smart_limit_pct');
+            smartThreshold.placeholder = '15';
+            if (!smartThreshold.value || ['50', '20'].includes(smartThreshold.value)) smartThreshold.value = '15';
+            if (helperText) helperText.innerText = t('smart_help_gpu');
+        } else if (val === 'battery') {
+            targetLabel.innerText = t('smart_limit_pct');
+            smartThreshold.placeholder = '20';
+            if (!smartThreshold.value || ['50', '15'].includes(smartThreshold.value)) smartThreshold.value = '20';
+            if (helperText) helperText.innerText = t('smart_help_battery');
+        } else if (val === 'process') {
+            if (helperText) helperText.innerText = t('smart_help_process');
+            if (smartProcessSelect && smartProcessSelect.options.length <= 1) loadRunningProcesses(false);
+        } else if (val === 'combined') {
+            if (helperText) helperText.innerText = t('smart_help_combined');
+        }
+        updateLiveSensorPreview();
+    }
+
+    function selectCustomOption(containerId, hiddenInput, value) {
+        const opts = document.querySelectorAll(`#${containerId} .custom-select-option`);
+        const matched = Array.from(opts).find(o => o.dataset.value === value);
+        if (!matched) return false;
+        hiddenInput.value = value;
+        const triggerSpan = document.querySelector(`#${containerId} .custom-select-trigger span`);
+        if (triggerSpan) triggerSpan.innerText = matched.innerText;
+        opts.forEach(o => o.classList.remove('selected'));
+        matched.classList.add('selected');
+        return true;
+    }
+
+    function updateDynamicSettingsLabels() {
+        const gOn = graceToggle ? graceToggle.checked : true;
+        const fOn = fadeoutToggle ? fadeoutToggle.checked : false;
+        if (graceDescText) graceDescText.textContent = t('grace_desc_dyn', { secs: graceSeconds });
+        if (fadeoutDescText) fadeoutDescText.textContent = t('fadeout_desc_dyn', { mins: fadeDurationMinutes });
+        if (graceDurationPills) {
+            graceDurationPills.classList.toggle('is-disabled', !gOn || !!targetTime);
+            graceDurationPills.querySelectorAll('.seg-pill').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.secs, 10) === graceSeconds);
+            });
+        }
+        if (fadeDurationPills) {
+            fadeDurationPills.classList.toggle('is-disabled', !fOn || !!targetTime);
+            fadeDurationPills.querySelectorAll('.seg-pill').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.mins, 10) === fadeDurationMinutes);
+            });
+        }
+    }
+
+    function renderArmedModifiers() {
+        if (!armedModifiersEl) return;
+        armedModifiersEl.innerHTML = '';
+        armedModifiersEl.title = t('armed_tip');
+        const pills = [];
+        if (graceToggle && graceToggle.checked) {
+            pills.push(t('armed_grace', { secs: graceSeconds }));
+        }
+        if (fadeoutToggle && fadeoutToggle.checked) {
+            pills.push(t('armed_fade', { mins: fadeDurationMinutes }));
+        }
+        const wakeVal = (autowakeTrigger && autowakeTrigger.dataset.value) ? autowakeTrigger.dataset.value : '';
+        if (wakeVal) {
+            pills.push(t('armed_wake', { time: wakeVal }));
+        }
+        if (topmostToggle && topmostToggle.checked) {
+            pills.push({ text: t('armed_topmost'), warn: false });
+        }
+        if (dryRunToggle && dryRunToggle.checked) {
+            pills.push({ text: t('armed_dryrun'), warn: true });
+        }
+        if (pills.length === 0) {
+            const emptyPill = document.createElement('span');
+            emptyPill.className = 'armed-pill armed-pill-muted';
+            emptyPill.textContent = t('armed_none');
+            armedModifiersEl.appendChild(emptyPill);
+            return;
+        }
+        pills.forEach(item => {
+            const isObj = typeof item === 'object';
+            const text = isObj ? item.text : item;
+            const warn = isObj && item.warn;
+            const pill = document.createElement('span');
+            pill.className = warn ? 'armed-pill armed-pill-warn' : 'armed-pill';
+            const dot = document.createElement('span');
+            dot.className = 'armed-pill-dot';
+            if (warn) {
+                dot.style.background = '#fbbf24';
+                dot.style.boxShadow = '0 0 8px rgba(251, 191, 36, 0.75)';
             }
-            if (this.x < 0) this.x = canvas.width;
-            if (this.x > canvas.width) this.x = 0;
-        }
-        draw() {
-            ctx.fillStyle = document.body.classList.contains('light-mode') 
-                ? `rgba(14, 165, 233, ${this.opacity * 0.5})` 
-                : `rgba(0, 219, 233, ${this.opacity})`;
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-    
-    function initParticles() {
-        particles = [];
-        const numParticles = Math.floor((canvas.width * canvas.height) / 10000); // Dynamic count
-        for (let i = 0; i < numParticles; i++) {
-            particles.push(new Particle());
-        }
-    }
-    
-    function animateParticles() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        particles.forEach(p => {
-            p.update();
-            p.draw();
+            const lbl = document.createElement('span');
+            lbl.textContent = text;
+            pill.appendChild(dot);
+            pill.appendChild(lbl);
+            armedModifiersEl.appendChild(pill);
         });
-        requestAnimationFrame(animateParticles);
     }
-    
-    initParticles();
-    animateParticles();
 
     function setInputsDisabled(disabled) {
         document.querySelectorAll('.preset-btn').forEach(b => b.disabled = disabled);
@@ -1019,37 +513,1133 @@ let countdownInterval;
         smartDuration.disabled = disabled;
         fadeoutToggle.disabled = disabled;
         clearWakeBtn.disabled = disabled;
-        if (disabled) {
-            document.getElementById('action-select-container').classList.add('opacity-50', 'pointer-events-none');
-            document.getElementById('smart-type-container').classList.add('opacity-50', 'pointer-events-none');
-            autowakeTrigger.style.pointerEvents = 'none';
-            autowakeTrigger.classList.add('opacity-50');
-        } else {
-            document.getElementById('action-select-container').classList.remove('opacity-50', 'pointer-events-none');
-            document.getElementById('smart-type-container').classList.remove('opacity-50', 'pointer-events-none');
-            autowakeTrigger.style.pointerEvents = 'auto';
-            autowakeTrigger.classList.remove('opacity-50');
+        if (graceToggle) graceToggle.disabled = disabled;
+        if (smartNicSelect) smartNicSelect.disabled = disabled;
+        if (smartNicRefresh) smartNicRefresh.disabled = disabled;
+        if (smartProcessInput) smartProcessInput.disabled = disabled;
+        if (smartProcessSelect) smartProcessSelect.disabled = disabled;
+        if (smartProcessRefresh) smartProcessRefresh.disabled = disabled;
+        if (combCpuCheck) combCpuCheck.disabled = disabled;
+        if (combCpuVal) combCpuVal.disabled = disabled;
+        if (combGpuCheck) combGpuCheck.disabled = disabled || !gpuAvailable;
+        if (combGpuVal) combGpuVal.disabled = disabled || !gpuAvailable;
+        if (combNetCheck) combNetCheck.disabled = disabled;
+        if (combNetVal) combNetVal.disabled = disabled;
+        if (tabDuration) tabDuration.disabled = disabled;
+        if (tabClock) tabClock.disabled = disabled;
+        if (window.AetherProfiles) AetherProfiles.setDisabled(disabled);
+
+        ['action-select-container', 'smart-type-container', 'timer-mode-tabs', 'target-clock-trigger'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle('opacity-50', disabled);
+            el.classList.toggle('pointer-events-none', disabled);
+        });
+        autowakeTrigger.style.pointerEvents = disabled ? 'none' : 'auto';
+        autowakeTrigger.classList.toggle('opacity-50', disabled);
+        const keepCard = document.querySelector('.keep-awake-card');
+        if (keepCard) {
+            keepCard.classList.toggle('opacity-50', disabled);
+            keepCard.classList.toggle('pointer-events-none', disabled);
+        }
+        if (resetDefaultsBtn) resetDefaultsBtn.disabled = disabled;
+        updateDynamicSettingsLabels();
+    }
+
+    function hideGraceModal() {
+        graceSoundPlayed = false;
+        if (!graceModal) return;
+        graceModal.classList.add('hidden');
+        graceModal.classList.remove('flex');
+    }
+
+    function showGraceModal(action, remainingSecs, totalSecs, isDryRun = false) {
+        if (!graceModal) return;
+        if (!graceSoundPlayed) {
+            graceSoundPlayed = true;
+            AetherAudio.graceAlert();
+        }
+        const label = formatActionName(action);
+        const rem = Math.max(0, Math.ceil(remainingSecs || 0));
+        const tot = Math.max(1, totalSecs || 30);
+        if (graceDryRunBanner) graceDryRunBanner.classList.toggle('hidden', !(isDryRun || (dryRunToggle && dryRunToggle.checked)));
+        if (graceActionLabel) graceActionLabel.textContent = t('grace_will_run', { action: label });
+        if (graceCountdownEl) graceCountdownEl.textContent = String(rem);
+        if (graceProgressBar) {
+            const pct = Math.max(0, Math.min(100, ((remainingSecs || 0) / tot) * 100));
+            graceProgressBar.style.width = `${pct}%`;
+        }
+        graceModal.classList.remove('hidden');
+        graceModal.classList.add('flex');
+        document.title = `(${rem}s) ${label} - Aether Sleep`;
+    }
+
+    function syncActiveStateFallback() {
+        const needFallback = !!targetTime && !document.hidden;
+        if (needFallback && !activeFallbackTimer) {
+            activeFallbackTimer = setInterval(resyncFromBackend, 1000);
+        } else if (!needFallback && activeFallbackTimer) {
+            clearInterval(activeFallbackTimer);
+            activeFallbackTimer = null;
         }
     }
 
-    // Keyboard Shortcuts
-    window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            // Close any open modals/panels
-            if (!themeModal.classList.contains('hidden')) {
-                btnCloseTheme.click();
+    function resetUiToIdle() {
+        clearInterval(countdownInterval);
+        targetTime = null;
+        hideGraceModal();
+        const selectedAction = actionSelect.value.replace('_timer', '').replace('_smart', '');
+        startBtn.innerText = `${t('start_prefix')} ${formatActionName(selectedAction)}`;
+        if (snoozeBtn) snoozeBtn.classList.add('hidden');
+        statusLabel.innerText = t('status_ready');
+        pulseRing.classList.remove('animate-pulse');
+        ring.style.strokeDashoffset = 0;
+        ring.classList.add('opacity-30');
+        ring.classList.remove('glow-active');
+        displayTimer.style.fontSize = '';
+        displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+        displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+        setInputsDisabled(false);
+        if (timerSubMode === 'clock' && !actionSelect.value.includes('_smart')) {
+            updateTargetClockPreview();
+        } else {
+            setDuration(currentMinutes, false);
+        }
+        document.title = 'Power Timer - Aether Sleep';
+        syncSensorPreviewPolling();
+        syncActiveStateFallback();
+    }
+
+    function startCountdownTimer() {
+        clearInterval(countdownInterval);
+        const tick = () => {
+            if (!targetTime || targetTime === 'smart' || targetTime === 'grace') return;
+            const diff = targetTime - new Date();
+            if (diff <= 0) {
+                clearInterval(countdownInterval);
+                updateDisplay(0, 0);
+                // Backend background_timer_loop is the single source of truth for execution.
+            } else {
+                const totalSeconds = Math.floor(diff / 1000);
+                updateDisplay(Math.floor(totalSeconds / 60), totalSeconds % 60);
+                const pct = totalDurationSeconds > 0 ? (totalSeconds / totalDurationSeconds) : 0;
+                ring.style.strokeDashoffset = 880 - (880 * pct);
             }
-            else if (!historyModal.classList.contains('hidden')) {
-                closeHistoryBtn.click();
+        };
+        tick();
+        countdownInterval = setInterval(tick, 1000);
+    }
+
+    function applyBackendState(state) {
+        if (!state) return;
+        if (state.status === 'idle') {
+            if (targetTime) resetUiToIdle();
+            return;
+        }
+        if (state.status === 'grace') {
+            clearInterval(countdownInterval);
+            targetTime = 'grace';
+            if (dryRunToggle && typeof state.dry_run === 'boolean' && dryRunToggle.checked !== state.dry_run) {
+                dryRunToggle.checked = state.dry_run;
+                syncDryRunUI();
+                renderArmedModifiers();
             }
-            else if (!extraPanel.classList.contains('-translate-x-full')) {
-                closeMenuBtn.click();
+            const baseAction = state.action || 'hibernate';
+            startBtn.innerText = `${t('cancel_prefix')} ${formatActionName(baseAction)}`;
+            if (snoozeBtn) snoozeBtn.classList.remove('hidden');
+            setInputsDisabled(true);
+            showGraceModal(baseAction, state.grace_remaining, state.grace_total, !!state.dry_run);
+            syncSensorPreviewPolling();
+            syncActiveStateFallback();
+            return;
+        }
+        hideGraceModal();
+        if (state.status === 'running' && typeof state.dry_run === 'boolean' && dryRunToggle && dryRunToggle.checked !== state.dry_run) {
+            dryRunToggle.checked = state.dry_run;
+            syncDryRunUI();
+            renderArmedModifiers();
+        }
+        if (state.status === 'running' && state.mode === 'timer') {
+            const baseAction = state.action || 'hibernate';
+            const backendRem = typeof state.remaining_seconds === 'number' ? state.remaining_seconds : 0;
+            if (!targetTime || targetTime === 'smart' || targetTime === 'grace') {
+                targetTime = new Date(Date.now() + backendRem * 1000);
+                totalDurationSeconds = state.total_duration || Math.max(1, Math.round(backendRem));
+                startBtn.innerText = `${t('cancel_prefix')} ${formatActionName(baseAction)}`;
+                if (snoozeBtn) snoozeBtn.classList.remove('hidden');
+                statusLabel.innerText = t('status_running');
+                pulseRing.classList.add('animate-pulse');
+                ring.classList.remove('opacity-30');
+                ring.classList.add('glow-active');
+                displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+                setInputsDisabled(true);
+                startCountdownTimer();
+                syncSensorPreviewPolling();
+                syncActiveStateFallback();
+            } else {
+                const localRem = (targetTime - new Date()) / 1000;
+                if (Math.abs(localRem - backendRem) > 2) {
+                    targetTime = new Date(Date.now() + backendRem * 1000);
+                    if (state.total_duration) totalDurationSeconds = state.total_duration;
+                }
+            }
+        } else if (state.status === 'running' && state.mode === 'smart' && state.smart_data) {
+            const sd = state.smart_data;
+            if (targetTime !== 'smart') {
+                targetTime = 'smart';
+                startBtn.innerText = `${t('cancel_prefix')} ${formatActionName(state.action || 'hibernate')}`;
+                if (snoozeBtn) snoozeBtn.classList.remove('hidden');
+                pulseRing.classList.add('animate-pulse');
+                ring.classList.remove('opacity-30');
+                ring.classList.add('glow-active');
+                setInputsDisabled(true);
+                syncSensorPreviewPolling();
+                syncActiveStateFallback();
+            }
+            const idleM = Math.floor(sd.consecutive_idle / 60);
+            const idleS = sd.consecutive_idle % 60;
+            const durM = Math.floor(sd.duration / 60);
+            const durS = Math.floor(sd.duration % 60);
+            const timeStr = `${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')} / ${String(durM).padStart(2, '0')}:${String(durS).padStart(2, '0')}`;
+
+            displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
+            displayTimer.classList.add('text-[36px]', 'tracking-normal');
+            displayTimer.style.fontSize = '';
+
+            if (sd.snooze_remaining && sd.snooze_remaining > 0) {
+                const sm = Math.floor(sd.snooze_remaining / 60);
+                const ss = Math.floor(sd.snooze_remaining % 60);
+                const sStr = `${String(sm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+                displayTimer.innerText = `SNOOZE`;
+                statusLabel.innerText = `COOLDOWN ${sStr} · ${t('status_smart_trigger')}`;
+                document.title = `SNOOZE (${sStr}) - Aether Sleep`;
+            } else if (sd.type === 'process') {
+                displayTimer.innerText = sd.is_idle ? t('proc_done') : `${t('proc_active')} (${Math.round(sd.current_value)})`;
+                statusLabel.innerText = sd.is_idle ? `IDLE: ${timeStr}` : `${sd.process_name || 'PROC'} | RESET: ${timeStr}`;
+                document.title = `${sd.is_idle ? 'IDLE' : t('proc_active')} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+            } else if (sd.type === 'combined') {
+                displayTimer.innerText = sd.is_idle ? t('all_idle') : `${Math.round(sd.current_value)}% OK`;
+                statusLabel.innerText = `${sd.summary || 'MULTI'} | ${sd.is_idle ? 'IDLE' : 'BUSY'} ${timeStr}`;
+                document.title = `MULTI ${sd.is_idle ? 'IDLE' : 'BUSY'} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+            } else {
+                const unit = sd.type === 'network' ? ' KB/s' : '%';
+                displayTimer.innerText = `${sd.current_value}${unit}`;
+                statusLabel.innerText = sd.is_idle ? `IDLE: ${timeStr}` : `BUSY (>${sd.threshold}${unit}) | RESET: ${timeStr}`;
+                document.title = `${sd.current_value}${unit} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+            }
+            const pct = sd.duration > 0 ? Math.min(1.0, sd.consecutive_idle / sd.duration) : 0;
+            ring.style.strokeDashoffset = 880 - (880 * pct);
+        }
+    }
+
+    async function resyncFromBackend() {
+        try {
+            const state = await AetherAPI.getState();
+            applyBackendState(state);
+        } catch (e) {}
+    }
+
+    async function handleSnooze(minutes = 15) {
+        try {
+            const res = await AetherAPI.snoozeTask(minutes);
+            if (res && res.status === 'success') {
+                AetherAudio.start();
+                hideGraceModal();
+                const act = res.action || actionSelect.value.replace('_timer', '').replace('_smart', '');
+                startBtn.innerText = `${t('cancel_prefix')} ${formatActionName(act)}`;
+                if (snoozeBtn) snoozeBtn.classList.remove('hidden');
+                pulseRing.classList.add('animate-pulse');
+                ring.classList.remove('opacity-30');
+                ring.classList.add('glow-active');
+                setInputsDisabled(true);
+                if (res.mode === 'smart') {
+                    clearInterval(countdownInterval);
+                    targetTime = 'smart';
+                    displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
+                    displayTimer.classList.add('text-[36px]', 'tracking-normal');
+                    displayTimer.innerText = 'SNOOZE';
+                    ring.style.strokeDashoffset = 880;
+                } else {
+                    targetTime = new Date(res.target_time);
+                    totalDurationSeconds = res.total_duration || (minutes * 60);
+                    statusLabel.innerText = t('status_running');
+                    displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                    displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+                    startCountdownTimer();
+                }
+                syncSensorPreviewPolling();
+                syncActiveStateFallback();
+                showToast(t('toast_snoozed', { mins: minutes }), 'info');
+            } else {
+                showToast((res && res.message) || 'Snooze failed.', 'error');
+            }
+        } catch (e) {
+            showToast('Failed to reach backend for Snooze.', 'error');
+        }
+    }
+
+    let isToggling = false;
+    async function toggleSleep() {
+        if (isToggling) return;
+        isToggling = true;
+        startBtn.classList.add('opacity-50', 'pointer-events-none');
+        try {
+            if (targetTime) {
+                await AetherAPI.cancelTask();
+                AetherAudio.cancel();
+                resetUiToIdle();
+            } else {
+                const selectedAction = actionSelect.value || 'hibernate_timer';
+                const mode = selectedAction.includes('_smart') ? 'smart' : 'timer';
+                let baseAction = selectedAction.replace('_timer', '').replace('_smart', '');
+                if (!['hibernate', 'sleep', 'shutdown', 'lock', 'display_off'].includes(baseAction)) baseAction = 'hibernate';
+
+                let targetClockVal = '';
+                let smartExtra = null;
+
+                if (mode === 'timer') {
+                    if (timerSubMode === 'clock' && targetClockTrigger) {
+                        targetClockVal = targetClockTrigger.dataset.value || '';
+                        if (!/^\d{2}:\d{2}$/.test(targetClockVal)) {
+                            showToast('Please select a valid target time (HH:MM).', 'error');
+                            return;
+                        }
+                    } else {
+                        const typed = parseInt(customMinutesInput.value, 10);
+                        if (!Number.isNaN(typed) && typed >= 1) currentMinutes = typed;
+                        if (!Number.isFinite(currentMinutes) || currentMinutes < 1 || currentMinutes > 10080) {
+                            showToast('Timer duration must be between 1 and 10080 minutes.', 'error');
+                            return;
+                        }
+                    }
+                } else {
+                    const durVal = parseFloat(smartDuration.value);
+                    if (Number.isNaN(durVal) || durVal <= 0 || durVal > 1440) {
+                        showToast('Smart Trigger stable duration must be greater than 0 minutes.', 'error');
+                        return;
+                    }
+                    if (smartType.value === 'process') {
+                        const procName = smartProcessInput ? smartProcessInput.value.trim() : '';
+                        if (!procName) {
+                            showToast('Enter or select a process name to monitor.', 'error');
+                            return;
+                        }
+                        smartExtra = { process_name: procName };
+                    } else if (smartType.value === 'combined') {
+                        const useCpu = combCpuCheck ? combCpuCheck.checked : true;
+                        const useGpu = combGpuCheck ? combGpuCheck.checked : true;
+                        const useNet = combNetCheck ? combNetCheck.checked : true;
+                        if (!useCpu && !useGpu && !useNet) {
+                            showToast('Select at least one sensor for Multi-Condition (AND).', 'error');
+                            return;
+                        }
+                        const cpuV = parseFloat(combCpuVal ? combCpuVal.value : 15);
+                        const gpuV = parseFloat(combGpuVal ? combGpuVal.value : 15);
+                        const netV = parseFloat(combNetVal ? combNetVal.value : 50);
+                        if ([cpuV, gpuV, netV].some(v => Number.isNaN(v)) || cpuV < 0 || cpuV > 100 || gpuV < 0 || gpuV > 100 || netV < 0) {
+                            showToast('Invalid Multi-Condition sensor threshold value.', 'error');
+                            return;
+                        }
+                        smartExtra = { use_cpu: useCpu, use_gpu: useGpu, use_network: useNet, cpu: cpuV, gpu: gpuV, network: netV };
+                    } else {
+                        const threshVal = parseFloat(smartThreshold.value);
+                        if (Number.isNaN(threshVal) || threshVal < 0 || (smartType.value !== 'network' && threshVal > 100)) {
+                            showToast('Invalid Smart Trigger threshold value.', 'error');
+                            return;
+                        }
+                    }
+                }
+
+                const prevent = keepAwakeCheck.checked;
+                const wakeVal = (autowakeTrigger && autowakeTrigger.dataset.value) ? autowakeTrigger.dataset.value : '';
+                const graceSecs = (graceToggle && graceToggle.checked) ? graceSeconds : 0;
+                const isDryRun = !!(dryRunToggle && dryRunToggle.checked);
+                const selectedNic = smartNicSelect ? (smartNicSelect.value || 'all_physical') : 'all_physical';
+                if (mode === 'smart' && (smartType.value === 'network' || smartType.value === 'combined')) {
+                    smartExtra = Object.assign({}, smartExtra || {}, { network_interface: selectedNic });
+                }
+
+                const res = await AetherAPI.scheduleTask({
+                    minutes: currentMinutes,
+                    action: baseAction,
+                    prevent_sleep: prevent,
+                    mode,
+                    smart_type: smartType.value,
+                    smart_threshold: smartThreshold.value,
+                    smart_duration: smartDuration.value,
+                    fade_out: fadeoutToggle.checked,
+                    fade_duration_minutes: fadeDurationMinutes,
+                    wake_time: wakeVal,
+                    target_clock: targetClockVal,
+                    grace_seconds: graceSecs,
+                    smart_extra: smartExtra,
+                    dry_run: isDryRun,
+                });
+
+                if (res && res.status === 'success') {
+                    AetherAudio.start();
+                    if (baseAction === 'shutdown' && graceSecs === 0 && !isDryRun) {
+                        showToast(t('toast_shutdown_no_grace'), 'info');
+                    } else if (!['sleep', 'hibernate'].includes(baseAction) && wakeVal) {
+                        showToast(t('toast_autowake_hint'), 'info');
+                    } else if (!prevent) {
+                        showToast(t('toast_no_prevent'), 'info');
+                    }
+                    targetTime = mode === 'timer' ? new Date(res.target_time) : 'smart';
+                    startBtn.innerText = `${t('cancel_prefix')} ${formatActionName(baseAction)}`;
+                    if (snoozeBtn) snoozeBtn.classList.remove('hidden');
+                    statusLabel.innerText = mode === 'timer' ? t('status_running') : t('status_smart_trigger');
+                    pulseRing.classList.add('animate-pulse');
+                    ring.classList.remove('opacity-30');
+                    ring.classList.add('glow-active');
+                    setInputsDisabled(true);
+                    syncSensorPreviewPolling();
+                    syncActiveStateFallback();
+
+                    if (mode === 'timer') {
+                        if (timerSubMode !== 'clock') {
+                            AetherAPI.updateSettings({ lastDurationMinutes: currentMinutes });
+                        }
+                        totalDurationSeconds = res.total_duration || (currentMinutes * 60);
+                        displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                        displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+                        startCountdownTimer();
+                    } else {
+                        displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
+                        displayTimer.classList.add('text-[36px]', 'tracking-normal');
+                        displayTimer.innerText = t('monitoring');
+                        ring.style.strokeDashoffset = 0;
+                    }
+                } else {
+                    showToast((res && res.message) ? res.message : 'Failed to start schedule.', 'error');
+                }
+            }
+        } catch (e) {
+            console.error('toggleSleep error:', e);
+            showToast('Failed to reach backend. Please try again.', 'error');
+        } finally {
+            isToggling = false;
+            startBtn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+    }
+
+    function applySystemCaps(caps) {
+        if (!caps) return;
+        document.querySelectorAll('#smart-type-container .custom-select-option').forEach(opt => {
+            const v = opt.dataset.value;
+            if (v === 'battery' && caps.battery_available === false) {
+                opt.dataset.disabled = 'true';
+                opt.style.opacity = '0.45';
+                opt.style.cursor = 'not-allowed';
+                opt.innerText = `${t('st_battery')} (${t('unavailable')})`;
+            }
+            if (v === 'gpu' && caps.gpu_available === false) {
+                opt.dataset.disabled = 'true';
+                opt.style.opacity = '0.45';
+                opt.style.cursor = 'not-allowed';
+                opt.innerText = `${t('st_gpu')} (${t('not_detected')})`;
+            }
+        });
+        gpuAvailable = caps.gpu_available !== false;
+        if (!gpuAvailable) {
+            if (combGpuCheck) { combGpuCheck.checked = false; combGpuCheck.disabled = true; }
+            if (combGpuVal) combGpuVal.disabled = true;
+        }
+        if (caps.hibernate_allowed === false) {
+            document.querySelectorAll('#action-select-container .custom-select-option').forEach(opt => {
+                if (opt.dataset.value && opt.dataset.value.startsWith('hibernate')) {
+                    opt.title = 'Hibernate is disabled in Windows (enable via: powercfg /h on)';
+                }
+            });
+        }
+    }
+
+    function getCurrentProfileSnapshot() {
+        const smartExtra = {};
+        if (smartType.value === 'process' && smartProcessInput) {
+            smartExtra.process_name = smartProcessInput.value.trim();
+        } else if (smartType.value === 'combined') {
+            smartExtra.use_cpu = combCpuCheck ? combCpuCheck.checked : true;
+            smartExtra.use_gpu = combGpuCheck ? combGpuCheck.checked : true;
+            smartExtra.use_network = combNetCheck ? combNetCheck.checked : true;
+            smartExtra.cpu = parseFloat(combCpuVal ? combCpuVal.value : 15) || 15;
+            smartExtra.gpu = parseFloat(combGpuVal ? combGpuVal.value : 15) || 15;
+            smartExtra.network = parseFloat(combNetVal ? combNetVal.value : 50) || 50;
+        }
+        return {
+            action_value: actionSelect.value || 'hibernate_timer',
+            timer_sub_mode: timerSubMode,
+            minutes: currentMinutes || 30,
+            target_clock: (targetClockTrigger && targetClockTrigger.dataset.value) || '',
+            smart_type: smartType.value || 'network',
+            smart_threshold: parseFloat(smartThreshold.value) || 50,
+            smart_duration: parseFloat(smartDuration.value) || 5,
+            smart_extra: smartExtra,
+            prevent_sleep: keepAwakeCheck.checked,
+            fade_out: fadeoutToggle.checked,
+            grace_period: graceToggle ? graceToggle.checked : true,
+            wake_time: (autowakeTrigger && autowakeTrigger.dataset.value) || '',
+        };
+    }
+
+    function applyProfile(p) {
+        if (!p || targetTime) return;
+        const actVal = p.action_value || 'hibernate_timer';
+        selectCustomOption('action-select-container', actionSelect, actVal);
+        actionSelect.dispatchEvent(new Event('change'));
+
+        if (p.timer_sub_mode === 'clock' && p.target_clock && targetClockTrigger) {
+            targetClockTrigger.dataset.value = p.target_clock;
+            targetClockTrigger.innerText = p.target_clock;
+            setTimerSubMode('clock', true);
+        } else {
+            setTimerSubMode('duration', true);
+            const mins = parseInt(p.minutes, 10);
+            if (!Number.isNaN(mins) && mins >= 1) {
+                customMinutesInput.value = '';
+                setDuration(mins);
             }
         }
-        else if (e.key === 'Enter') {
-            // If focused on custom minutes or smart threshold input, start timer
-            if (document.activeElement === customMinutesInput || document.activeElement === smartThreshold) {
+
+        if (actVal.includes('_smart')) {
+            const st = p.smart_type || 'network';
+            selectCustomOption('smart-type-container', smartType, st);
+            smartThreshold.value = p.smart_threshold !== undefined ? p.smart_threshold : 50;
+            smartDuration.value = p.smart_duration !== undefined ? p.smart_duration : 5;
+            const ex = p.smart_extra || {};
+            if (st === 'process' && smartProcessInput) smartProcessInput.value = ex.process_name || '';
+            if (st === 'combined') {
+                if (combCpuCheck) combCpuCheck.checked = ex.use_cpu !== false;
+                if (combGpuCheck && gpuAvailable) combGpuCheck.checked = ex.use_gpu !== false;
+                if (combNetCheck) combNetCheck.checked = ex.use_network !== false;
+                if (combCpuVal && ex.cpu !== undefined) combCpuVal.value = ex.cpu;
+                if (combGpuVal && ex.gpu !== undefined) combGpuVal.value = ex.gpu;
+                if (combNetVal && ex.network !== undefined) combNetVal.value = ex.network;
+            }
+            syncSmartTypeUI(st);
+        }
+
+        keepAwakeCheck.checked = p.prevent_sleep !== false;
+        fadeoutToggle.checked = !!p.fade_out;
+        if (graceToggle) graceToggle.checked = p.grace_period !== false;
+        if (autowakeTrigger) {
+            autowakeTrigger.dataset.value = p.wake_time || '';
+            autowakeTrigger.innerText = p.wake_time || '--:--';
+        }
+        showToast(t('toast_routine_applied', { name: p.name }), 'info');
+    }
+
+    function applyRestoredSettings(s, autostartEnabled) {
+        const lang = s.language || 'en';
+        if (window.AetherI18n) {
+            AetherI18n.setLang(lang, false);
+            if (languageSelect) AetherI18n.populateSelect(languageSelect);
+        }
+        fadeoutToggle.checked = !!s.fadeOut;
+        minimizeTrayToggle.checked = s.minimizeTray !== false;
+        const isTopmost = !!s.isTopmost;
+        topmostToggle.checked = isTopmost;
+        if (isTopmost) AetherAPI.updateSettings({ isTopmost: true });
+
+        const pEnabled = s.particlesEnabled !== false;
+        if (particlesToggle) particlesToggle.checked = pEnabled;
+        AetherParticles.setEnabled(pEnabled);
+
+        if (graceToggle) graceToggle.checked = s.gracePeriod !== false;
+        if (dryRunToggle) dryRunToggle.checked = !!s.dryRun;
+        syncDryRunUI();
+        const gs = parseInt(s.graceSeconds, 10);
+        graceSeconds = [15, 30, 60].includes(gs) ? gs : 30;
+        const fm = parseInt(s.fadeDurationMinutes, 10);
+        fadeDurationMinutes = [1, 3, 5].includes(fm) ? fm : 5;
+        if (autowakeTrigger) {
+            const wt = (typeof s.wakeTime === 'string') ? s.wakeTime : '';
+            autowakeTrigger.dataset.value = wt;
+            autowakeTrigger.innerText = wt || '--:--';
+        }
+        if (autostartToggle) autostartToggle.checked = !!autostartEnabled;
+
+        const savedTargetClock = s.lastTargetClock || '23:30';
+        if (targetClockTrigger && savedTargetClock) {
+            targetClockTrigger.dataset.value = savedTargetClock;
+            targetClockTrigger.innerText = savedTargetClock;
+        }
+        timerSubMode = s.timerSubMode === 'clock' ? 'clock' : 'duration';
+
+        let lastAction = s.lastAction || 'hibernate_timer';
+        if (['hibernate', 'sleep', 'shutdown', 'lock', 'display_off'].includes(lastAction)) {
+            lastAction = `${lastAction}_timer`;
+        }
+        if (!selectCustomOption('action-select-container', actionSelect, lastAction)) {
+            const firstOpt = document.querySelector('#action-select-container .custom-select-option');
+            if (firstOpt) selectCustomOption('action-select-container', actionSelect, firstOpt.dataset.value);
+        }
+        if (s.lastDurationMinutes !== undefined && s.lastDurationMinutes !== null) {
+            const parsedLast = parseInt(s.lastDurationMinutes, 10);
+            if (!Number.isNaN(parsedLast) && parsedLast >= 1 && parsedLast <= 10080) {
+                currentMinutes = parsedLast;
+            }
+        }
+        if (s.lastCustomMinutes) {
+            customMinutesInput.value = s.lastCustomMinutes;
+            const parsedCust = parseInt(s.lastCustomMinutes, 10);
+            if (!Number.isNaN(parsedCust) && parsedCust >= 1) currentMinutes = parsedCust;
+        }
+        keepAwakeCheck.checked = s.keepAwake !== false;
+        syncActionUI(actionSelect.value);
+        updateDynamicSettingsLabels();
+        renderArmedModifiers();
+    }
+
+    function setupCustomSelect(selectId) {
+        const container = document.getElementById(selectId + '-container');
+        if (!container) return;
+        const trigger = container.querySelector('.custom-select-trigger');
+        const options = container.querySelectorAll('.custom-select-option');
+        const hiddenInput = document.getElementById(selectId);
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.custom-select-container').forEach(c => {
+                if (c !== container) c.classList.remove('open');
+            });
+            container.classList.toggle('open');
+        });
+
+        options.forEach(opt => {
+            opt.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (opt.dataset.disabled === 'true') {
+                    showToast(t('toast_option_unavail'), 'info');
+                    return;
+                }
+                AetherAudio.click();
+                hiddenInput.value = opt.dataset.value;
+                trigger.querySelector('span').innerText = opt.innerText;
+                options.forEach(o => o.classList.remove('selected'));
+                opt.classList.add('selected');
+                container.classList.remove('open');
+                hiddenInput.dispatchEvent(new Event('change'));
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!container.contains(e.target)) container.classList.remove('open');
+        });
+    }
+
+    async function initialize() {
+        try {
+            const boot = await AetherAPI.getBootstrap();
+            const s = (boot && boot.settings) ? boot.settings : {};
+            const appVer = (boot && boot.app_version) ? boot.app_version : '2.0.0';
+            window.__AETHER_VERSION__ = appVer;
+            if (appVersionLabel) appVersionLabel.textContent = `Aether Sleep v${appVer}`;
+
+            AetherModals.applyTheme(s.theme || 'cyan', false);
+            populateNetworkInterfaces(boot && boot.network_interfaces, s.networkInterface);
+            applyRestoredSettings(s, !!(boot && boot.autostart));
+            applySystemCaps((boot && boot.capabilities) || {
+                battery_available: true,
+                hibernate_allowed: true,
+                gpu_available: true,
+            });
+            AetherProfiles.render((boot && boot.profiles) || []);
+
+            const presets = (boot && Array.isArray(boot.presets)) ? boot.presets : [15, 30, 45, 60];
+            const existing = boot ? boot.existing_schedule : null;
+
+            if (existing) {
+                keepAwakeCheck.checked = !!existing.prevent_sleep;
+                const fullVal = `${existing.action}_${existing.mode === 'smart' ? 'smart' : 'timer'}`;
+                if (selectCustomOption('action-select-container', actionSelect, fullVal)) {
+                    actionSelect.dispatchEvent(new Event('change'));
+                }
+                if (existing.mode === 'smart' && existing.smart_config) {
+                    const st = existing.smart_config.type || 'network';
+                    selectCustomOption('smart-type-container', smartType, st);
+                    if (st === 'process' && smartProcessInput) smartProcessInput.value = existing.smart_config.process_name || '';
+                    if (st === 'combined' && existing.smart_config.combined) {
+                        const c = existing.smart_config.combined;
+                        if (combCpuCheck) combCpuCheck.checked = c.use_cpu !== false;
+                        if (combGpuCheck) combGpuCheck.checked = c.use_gpu !== false;
+                        if (combNetCheck) combNetCheck.checked = c.use_network !== false;
+                        if (combCpuVal && c.cpu !== undefined) combCpuVal.value = c.cpu;
+                        if (combGpuVal && c.gpu !== undefined) combGpuVal.value = c.gpu;
+                        if (combNetVal && c.network !== undefined) combNetVal.value = c.network;
+                    } else if (existing.smart_config.threshold !== undefined) {
+                        smartThreshold.value = existing.smart_config.threshold;
+                    }
+                    if (existing.smart_config.duration) smartDuration.value = existing.smart_config.duration / 60;
+                    syncSmartTypeUI(st);
+                }
+                renderPresets(presets);
+                await resyncFromBackend();
+            } else {
+                renderPresets(presets);
+                if (!actionSelect.value.includes('_smart')) {
+                    statusLabel.innerText = t('status_ready');
+                    pulseRing.classList.remove('animate-pulse');
+                    ring.classList.add('opacity-30');
+                    ring.classList.remove('glow-active');
+                    displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                    displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+                    if (timerSubMode === 'clock') {
+                        updateTargetClockPreview();
+                    }
+                }
+                syncSensorPreviewPolling();
+            }
+        } catch (e) {
+            console.error(e);
+            renderPresets([15, 30, 45, 60]);
+        }
+    }
+
+    // --- Event Wiring ---
+    if (tabDuration) tabDuration.addEventListener('click', () => { if (!targetTime) { AetherAudio.click(); setTimerSubMode('duration'); } });
+    if (tabClock) tabClock.addEventListener('click', () => { if (!targetTime) { AetherAudio.click(); setTimerSubMode('clock'); } });
+
+    function syncActionUI(val) {
+        if (!targetTime) {
+            const baseAction = val.replace('_timer', '').replace('_smart', '');
+            startBtn.innerText = `${t('start_prefix')} ${formatActionName(baseAction)}`;
+        }
+        if (val.includes('_smart')) {
+            smartTriggerPanel.classList.remove('hidden');
+            smartTriggerPanel.classList.add('flex');
+            if (timerModeTabs) timerModeTabs.classList.add('hidden');
+            if (timerDurationSection) { timerDurationSection.classList.add('hidden'); timerDurationSection.classList.remove('flex'); }
+            if (timerClockSection) { timerClockSection.classList.add('hidden'); timerClockSection.classList.remove('flex'); }
+            if (!targetTime) {
+                displayTimer.style.fontSize = '';
+                displayTimer.classList.remove('text-[64px]', 'tracking-tighter');
+                displayTimer.classList.add('text-[36px]', 'tracking-normal');
+                displayTimer.innerText = 'AUTO';
+                statusLabel.innerText = t('status_smart_trigger');
+            }
+            syncSmartTypeUI(smartType.value);
+        } else {
+            smartTriggerPanel.classList.add('hidden');
+            smartTriggerPanel.classList.remove('flex');
+            if (timerModeTabs) timerModeTabs.classList.remove('hidden');
+            if (!targetTime) {
+                displayTimer.classList.remove('text-[36px]', 'tracking-normal');
+                displayTimer.classList.add('text-[64px]', 'tracking-tighter');
+            }
+            setTimerSubMode(timerSubMode, false);
+        }
+        syncSensorPreviewPolling();
+    }
+
+    actionSelect.addEventListener('change', (e) => {
+        const val = e.target.value;
+        AetherAPI.updateSettings({ lastAction: val });
+        syncActionUI(val);
+    });
+
+    smartType.addEventListener('change', () => syncSmartTypeUI(smartType.value));
+    if (smartNicSelect) {
+        smartNicSelect.addEventListener('change', () => {
+            AetherAPI.updateSettings({ networkInterface: smartNicSelect.value || 'all_physical' });
+            updateLiveSensorPreview();
+        });
+    }
+    if (smartNicRefresh) smartNicRefresh.addEventListener('click', () => { AetherAudio.click(); refreshNetworkInterfaces(true); });
+    if (smartProcessSelect) {
+        smartProcessSelect.addEventListener('change', () => {
+            if (smartProcessSelect.value && smartProcessInput) {
+                smartProcessInput.value = smartProcessSelect.value;
+                updateLiveSensorPreview();
+            }
+        });
+    }
+    if (smartProcessRefresh) smartProcessRefresh.addEventListener('click', () => { AetherAudio.click(); loadRunningProcesses(true); });
+    if (smartProcessInput) smartProcessInput.addEventListener('input', () => updateLiveSensorPreview());
+
+    customMinutesInput.addEventListener('input', (e) => {
+        AetherAPI.updateSettings({ lastCustomMinutes: e.target.value });
+        if (targetTime) return;
+        const val = parseInt(e.target.value, 10);
+        if (!Number.isNaN(val) && val > 0) setDuration(val);
+    });
+
+    addPresetBtn.addEventListener('click', async () => {
+        if (targetTime) return;
+        AetherAudio.click();
+        const val = parseInt(customMinutesInput.value, 10);
+        if (!Number.isNaN(val) && val > 0) {
+            customMinutesInput.classList.remove('border-red-400');
+            const res = await AetherAPI.addPreset(val);
+            customMinutesInput.value = '';
+            currentMinutes = val;
+            AetherAPI.updateSettings({ lastCustomMinutes: '', lastDurationMinutes: val });
+            if (res && Array.isArray(res.presets)) renderPresets(res.presets);
+        } else {
+            customMinutesInput.classList.add('border-red-400');
+            setTimeout(() => customMinutesInput.classList.remove('border-red-400'), 1500);
+        }
+    });
+
+    menuBtn.addEventListener('click', (e) => { e.stopPropagation(); AetherAudio.click(); extraPanel.classList.add('drawer-open'); });
+    closeMenuBtn.addEventListener('click', () => { AetherAudio.click(); extraPanel.classList.remove('drawer-open'); });
+    if (dryRunBanner) {
+        dryRunBanner.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AetherAudio.click();
+            extraPanel.classList.add('drawer-open');
+        });
+    }
+    if (armedModifiersEl) {
+        armedModifiersEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AetherAudio.click();
+            extraPanel.classList.add('drawer-open');
+        });
+        armedModifiersEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                AetherAudio.click();
+                extraPanel.classList.add('drawer-open');
+            }
+        });
+    }
+    document.addEventListener('click', (e) => {
+        if (extraPanel.classList.contains('drawer-open') &&
+            !extraPanel.contains(e.target) &&
+            !menuBtn.contains(e.target) &&
+            (!armedModifiersEl || !armedModifiersEl.contains(e.target)) &&
+            (!dryRunBanner || !dryRunBanner.contains(e.target)) &&
+            !AetherClockPicker.isOpen()) {
+            extraPanel.classList.remove('drawer-open');
+        }
+    });
+    keepAwakeCheck.addEventListener('change', () => AetherAPI.updateSettings({ keepAwake: keepAwakeCheck.checked }));
+    fadeoutToggle.addEventListener('change', () => {
+        AetherAPI.updateSettings({ fadeOut: fadeoutToggle.checked });
+        updateDynamicSettingsLabels();
+        renderArmedModifiers();
+    });
+    minimizeTrayToggle.addEventListener('change', () => AetherAPI.updateSettings({ minimizeTray: minimizeTrayToggle.checked }));
+    topmostToggle.addEventListener('change', (e) => {
+        const on = e.target.checked;
+        AetherAPI.updateSettings({ isTopmost: on });
+        renderArmedModifiers();
+    });
+    if (particlesToggle) {
+        particlesToggle.addEventListener('change', () => {
+            const on = particlesToggle.checked;
+            AetherAPI.updateSettings({ particlesEnabled: on });
+            AetherParticles.setEnabled(on);
+        });
+    }
+    if (dryRunToggle) {
+        dryRunToggle.addEventListener('change', () => {
+            AetherAPI.updateSettings({ dryRun: dryRunToggle.checked });
+            syncDryRunUI();
+            renderArmedModifiers();
+        });
+    }
+    if (languageSelect && window.AetherI18n) {
+        AetherI18n.populateSelect(languageSelect);
+        languageSelect.addEventListener('change', () => {
+            const code = languageSelect.value;
+            AetherAudio.click();
+            AetherI18n.setLang(code, true);
+            AetherAPI.updateSettings({ language: code });
+            const baseAction = (actionSelect.value || 'hibernate_timer').replace('_timer', '').replace('_smart', '');
+            startBtn.innerText = `${targetTime ? t('cancel_prefix') : t('start_prefix')} ${formatActionName(baseAction)}`;
+            if (!targetTime) {
+                if (actionSelect.value.includes('_smart')) {
+                    statusLabel.innerText = t('status_smart_trigger');
+                    syncSmartTypeUI(smartType.value);
+                } else if (timerSubMode === 'clock') {
+                    updateTargetClockPreview();
+                } else {
+                    statusLabel.innerText = t('status_ready');
+                }
+            }
+            AetherProfiles.render();
+            updateDynamicSettingsLabels();
+            renderArmedModifiers();
+            if (smartProcessSelect && smartProcessSelect.options.length > 0) {
+                smartProcessSelect.options[0].textContent = t('smart_process_pick');
+            }
+            if (smartNicSelect && smartNicSelect.options.length > 0 && smartNicSelect.options[0].value === 'all_physical') {
+                smartNicSelect.options[0].textContent = t('smart_nic_all_physical');
+            }
+        });
+    }
+    if (graceToggle) {
+        graceToggle.addEventListener('change', () => {
+            AetherAPI.updateSettings({ gracePeriod: graceToggle.checked });
+            updateDynamicSettingsLabels();
+            renderArmedModifiers();
+        });
+    }
+    if (graceDurationPills) {
+        graceDurationPills.querySelectorAll('.seg-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (targetTime) return;
+                AetherAudio.click();
+                graceSeconds = parseInt(btn.dataset.secs, 10) || 30;
+                AetherAPI.updateSettings({ graceSeconds });
+                updateDynamicSettingsLabels();
+                renderArmedModifiers();
+            });
+        });
+    }
+    if (fadeDurationPills) {
+        fadeDurationPills.querySelectorAll('.seg-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (targetTime) return;
+                AetherAudio.click();
+                fadeDurationMinutes = parseInt(btn.dataset.mins, 10) || 5;
+                AetherAPI.updateSettings({ fadeDurationMinutes });
+                updateDynamicSettingsLabels();
+                renderArmedModifiers();
+            });
+        });
+    }
+    if (autostartToggle) {
+        autostartToggle.addEventListener('change', async () => {
+            const want = autostartToggle.checked;
+            try {
+                const res = await AetherAPI.updateSettings({ autostart: want });
+                if (res && res.status === 'success') {
+                    showToast(want ? t('toast_autostart_on') : t('toast_autostart_off'), 'info');
+                } else {
+                    autostartToggle.checked = !want;
+                    showToast((res && res.message) || 'Failed to update auto-start.', 'error');
+                }
+            } catch (err) {
+                autostartToggle.checked = !want;
+                showToast('Failed to update auto-start.', 'error');
+            }
+        });
+    }
+
+    clearWakeBtn.addEventListener('click', () => {
+        AetherAudio.click();
+        autowakeTrigger.innerText = '--:--';
+        autowakeTrigger.dataset.value = '';
+        AetherAPI.updateSettings({ wakeTime: '' });
+        renderArmedModifiers();
+    });
+    autowakeTrigger.addEventListener('click', () => {
+        AetherClockPicker.open(autowakeTrigger.dataset.value, 7, 0, (formatted) => {
+            autowakeTrigger.innerText = formatted;
+            autowakeTrigger.dataset.value = formatted;
+            AetherAPI.updateSettings({ wakeTime: formatted });
+            renderArmedModifiers();
+        });
+    });
+    if (targetClockTrigger) {
+        targetClockTrigger.addEventListener('click', () => {
+            if (targetTime) return;
+            AetherAudio.click();
+            AetherClockPicker.open(targetClockTrigger.dataset.value, 23, 30, (formatted) => {
+                targetClockTrigger.innerText = formatted;
+                targetClockTrigger.dataset.value = formatted;
+                AetherAPI.updateSettings({ lastTargetClock: formatted });
+                updateTargetClockPreview();
+            });
+        });
+    }
+
+    startBtn.addEventListener('click', toggleSleep);
+    if (snoozeBtn) snoozeBtn.addEventListener('click', () => handleSnooze(15));
+    if (graceSnoozeBtn) graceSnoozeBtn.addEventListener('click', () => handleSnooze(15));
+    if (graceCancelBtn) {
+        graceCancelBtn.addEventListener('click', async () => {
+            await AetherAPI.cancelTask();
+            AetherAudio.cancel();
+            resetUiToIdle();
+            showToast(t('toast_cancelled'), 'info');
+        });
+    }
+    if (graceExecBtn) {
+        graceExecBtn.addEventListener('click', async () => {
+            AetherAudio.click();
+            await AetherAPI.executeGraceNow();
+            hideGraceModal();
+        });
+    }
+
+    if (exportBackupBtn) {
+        exportBackupBtn.addEventListener('click', async () => {
+            AetherAudio.click();
+            try {
+                const data = await AetherAPI.exportBackup();
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `aether-sleep-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast(t('toast_backup_exported'), 'info');
+            } catch (e) {
+                showToast(t('toast_backup_invalid'), 'error');
+            }
+        });
+    }
+    if (importBackupBtn && importBackupInput) {
+        importBackupBtn.addEventListener('click', () => {
+            AetherAudio.click();
+            importBackupInput.value = '';
+            importBackupInput.click();
+        });
+        importBackupInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                const res = await AetherAPI.importBackup(parsed);
+                if (res && res.status === 'success' && res.bootstrap) {
+                    const b = res.bootstrap;
+                    const s = b.settings || {};
+                    AetherModals.applyTheme(s.theme || 'cyan', false);
+                    populateNetworkInterfaces(b.network_interfaces, s.networkInterface);
+                    applyRestoredSettings(s, !!b.autostart);
+                    if (Array.isArray(b.presets)) renderPresets(b.presets);
+                    if (Array.isArray(b.profiles)) AetherProfiles.render(b.profiles);
+                    showToast(t('toast_backup_imported'), 'info');
+                } else {
+                    showToast((res && res.message) || t('toast_backup_invalid'), 'error');
+                }
+            } catch (err) {
+                showToast(t('toast_backup_invalid'), 'error');
+            }
+        });
+    }
+
+    let resetConfirmTimer = null;
+    if (resetDefaultsBtn) {
+        resetDefaultsBtn.addEventListener('click', async () => {
+            if (targetTime) return;
+            AetherAudio.click();
+            const span = resetDefaultsBtn.querySelector('span:last-child');
+            if (!resetDefaultsBtn.dataset.armed) {
+                resetDefaultsBtn.dataset.armed = '1';
+                if (span) span.textContent = t('reset_defaults_confirm');
+                clearTimeout(resetConfirmTimer);
+                resetConfirmTimer = setTimeout(() => {
+                    delete resetDefaultsBtn.dataset.armed;
+                    if (span) span.textContent = t('reset_defaults_btn');
+                }, 4000);
+                return;
+            }
+            clearTimeout(resetConfirmTimer);
+            delete resetDefaultsBtn.dataset.armed;
+            if (span) span.textContent = t('reset_defaults_btn');
+            try {
+                const res = await AetherAPI.resetSettings();
+                if (res && res.status === 'success' && res.bootstrap) {
+                    const b = res.bootstrap;
+                    AetherModals.applyTheme('cyan', false);
+                    currentMinutes = 45;
+                    customMinutesInput.value = '';
+                    populateNetworkInterfaces(b.network_interfaces, 'all_physical');
+                    applyRestoredSettings(b.settings || {}, !!b.autostart);
+                    if (Array.isArray(b.presets)) renderPresets(b.presets);
+                    if (Array.isArray(b.profiles)) AetherProfiles.render(b.profiles);
+                    showToast(t('toast_reset_done'), 'info');
+                }
+            } catch (e) {
+                showToast('Failed to reset settings.', 'error');
+            }
+        });
+    }
+
+    if (checkUpdatesBtn && updateStatusBadge) {
+        checkUpdatesBtn.addEventListener('click', async () => {
+            AetherAudio.click();
+            checkUpdatesBtn.disabled = true;
+            updateStatusBadge.classList.remove('hidden');
+            updateStatusBadge.style.cursor = 'default';
+            updateStatusBadge.onclick = null;
+            updateStatusBadge.textContent = t('checking_updates');
+            try {
+                const res = await AetherAPI.checkForUpdates();
+                if (res && res.status === 'ok') {
+                    if (res.update_available) {
+                        updateStatusBadge.textContent = t('update_available', { ver: res.latest_version });
+                        updateStatusBadge.style.cursor = 'pointer';
+                        updateStatusBadge.onclick = () => AetherAPI.openExternalUrl(res.release_url);
+                    } else {
+                        updateStatusBadge.textContent = t('update_up_to_date');
+                    }
+                } else {
+                    updateStatusBadge.textContent = t('update_check_failed');
+                }
+            } catch (e) {
+                updateStatusBadge.textContent = t('update_check_failed');
+            } finally {
+                checkUpdatesBtn.disabled = false;
+            }
+        });
+    }
+
+    if (openGithubBtn) {
+        openGithubBtn.addEventListener('click', () => {
+            AetherAudio.click();
+            AetherAPI.openExternalUrl('https://github.com/Zealotch/Aether-Sleep');
+        });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        AetherParticles.sync();
+        syncSensorPreviewPolling();
+        syncActiveStateFallback();
+        if (!document.hidden) resyncFromBackend();
+    });
+    window.addEventListener('focus', () => resyncFromBackend());
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (graceModal && !graceModal.classList.contains('hidden')) {
+                if (graceCancelBtn) graceCancelBtn.click();
+            } else if (AetherClockPicker.isOpen()) {
+                AetherClockPicker.close();
+            } else if (AetherModals.isThemeOpen()) {
+                AetherModals.closeTheme();
+            } else if (AetherModals.isHistoryOpen()) {
+                AetherModals.closeHistory();
+            } else if (extraPanel.classList.contains('drawer-open')) {
+                closeMenuBtn.click();
+            } else {
+                AetherAPI.minimizeWindow();
+            }
+        } else if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'SELECT') {
+            if (graceModal && !graceModal.classList.contains('hidden')) return;
+            e.preventDefault();
+            toggleSleep();
+        } else if (e.key === 'Enter') {
+            if ([customMinutesInput, smartThreshold, smartDuration, smartProcessInput].includes(document.activeElement)) {
                 startBtn.click();
             }
         }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        AetherAPI.onBackendState(applyBackendState);
+        AetherParticles.init('particle-canvas');
+        AetherClockPicker.init();
+        AetherModals.init({
+            onThemeApplied: (rgb) => { activeThemeRgb = rgb; },
+            showToast,
+        });
+        AetherProfiles.init({
+            isLocked: () => !!targetTime,
+            getCurrentConfig: getCurrentProfileSnapshot,
+            onApply: applyProfile,
+            showToast,
+        });
+        setupCustomSelect('action-select');
+        setupCustomSelect('smart-type');
+        initialize();
     });

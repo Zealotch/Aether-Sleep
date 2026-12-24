@@ -1,0 +1,120 @@
+# -*- mode: python ; coding: utf-8 -*-
+import os
+import eel
+
+eel_js_path = os.path.join(os.path.dirname(eel.__file__), 'eel.js')
+
+a = Analysis(
+    ['main.py'],
+    pathex=['.'],
+    binaries=[],
+    datas=[
+        ('UI/extracted', 'UI/extracted'),
+        ('icon.ico', '.'),
+        ('icon.png', '.'),
+        (eel_js_path, 'eel'),
+    ],
+    hiddenimports=[
+        'eel',
+        'bottle',
+        'bottle_websocket',
+        'gevent',
+        'geventwebsocket',
+        'pystray',
+        'pystray._win32',
+        'PIL',
+        'PIL.Image',
+        'PIL.IcoImagePlugin',
+        'PIL.PngImagePlugin',
+        'PIL.BmpImagePlugin',
+        'winotify',
+        'psutil',
+        'pycaw',
+        'pycaw.pycaw',
+        'comtypes',
+        'comtypes.stream',
+        'activity_history',
+        'core',
+        'core.config',
+        'core.i18n',
+        'core.ipc',
+        'core.storage',
+        'core.monitors',
+        'core.power',
+        'core.state_machine',
+        'core.telemetry',
+        'core.window',
+        'core.tray',
+    ],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[
+        'tkinter',
+        'numpy',
+        'scipy',
+        'matplotlib',
+        'pandas',
+        'pytest',
+        'IPython',
+        'pydoc',
+        'doctest',
+        'xmlrpc',
+        'setuptools',
+        'pkg_resources',
+        'distutils',
+        'pip',
+        'wheel',
+        'pythonwin',
+        'win32ui',
+        'win32uiole',
+        'pywin',
+        'PIL._avif',
+        'PIL.AvifImagePlugin',
+        'PIL._webp',
+        'PIL.WebPImagePlugin',
+        'PIL._imagingcms',
+        'PIL.ImageCms',
+        'PIL._imagingmath',
+        'PIL.ImageMath',
+        'PIL.ImageQt',
+        'PIL.ImageTk',
+    ],
+    noarchive=False,
+    optimize=1,
+)
+
+# Strip unused heavy optional binaries & dev docs
+_DROP_BINS = ('_avif', '_webp', '_imagingcms', '_imagingmath', 'mfc140', 'mfcm140', 'win32ui', 'pythonwin')
+a.binaries = [b for b in a.binaries if not any(k in b[0].lower() for k in _DROP_BINS)]
+a.datas = [d for d in a.datas if not d[0].lower().endswith(('design.md', 'input.css'))]
+
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name='AetherSleep',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=['icon.ico'],
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name='AetherSleep',
+)
