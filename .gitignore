@@ -1,4 +1,6 @@
 __pycache__/
+*.pyc
+*.log
 build/
 dist/
 *.zip
@@ -10,4 +12,7 @@ Build_Outputs/
 Hibernation APP/build/
 Hibernation APP/dist/
 Hibernation APP/Release/
+Hibernation APP/data/
 AetherSleep/
+data/
+aether-sleep-backup-*.json

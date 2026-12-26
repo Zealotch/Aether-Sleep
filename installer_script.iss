@@ -1,27 +1,27 @@
 [Setup]
 AppName=Aether Sleep
-AppVersion=1.0.0-RC
-AppPublisher=PowerTimer Team
+AppVersion=2.0.0
+AppPublisher=Zealotch
 DefaultDirName={autopf}\Aether Sleep
 DefaultGroupName=Aether Sleep
-OutputDir=C:\PROJECT\Aether Sleep\Build_Outputs\
-OutputBaseFilename=AetherSleep_v1.0.0-RC_Setup
+OutputDir=Build_Outputs
+OutputBaseFilename=AetherSleep_v2.0.0_Setup
 Compression=lzma2/ultra
 SolidCompression=yes
-SetupIconFile=C:\PROJECT\Aether Sleep\Hibernation APP\icon.ico
-UninstallDisplayIcon={app}\PowerTimer.exe
+SetupIconFile=Hibernation APP\icon.ico
+UninstallDisplayIcon={app}\AetherSleep.exe
 PrivilegesRequired=lowest
 
 [Tasks]
-Name: "desktopicon"; Description: "Buat shortcut di Desktop"; GroupDescription: "Additional icons:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a Desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
 
 [Files]
-Source: "C:\PROJECT\Aether Sleep\AetherSleep\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "Hibernation APP\dist\AetherSleep\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Aether Sleep"; Filename: "{app}\PowerTimer.exe"
+Name: "{group}\Aether Sleep"; Filename: "{app}\AetherSleep.exe"
 Name: "{group}\Uninstall Aether Sleep"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Aether Sleep"; Filename: "{app}\PowerTimer.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Aether Sleep"; Filename: "{app}\AetherSleep.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\PowerTimer.exe"; Description: "Jalankan Aether Sleep sekarang"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AetherSleep.exe"; Description: "Launch Aether Sleep now"; Flags: nowait postinstall skipifsilent
