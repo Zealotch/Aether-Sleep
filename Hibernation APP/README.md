@@ -1,4 +1,4 @@
-# Aether Sleep (Power Timer)
+# Aether Sleep — Smart Windows Power Automation
 
 [![Release](https://img.shields.io/github/v/release/Zealotch/Aether-Sleep?style=flat-square&color=00dbe9)](https://github.com/Zealotch/Aether-Sleep/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Zealotch/Aether-Sleep/ci-release.yml?style=flat-square&label=CI%20%26%20Build)](https://github.com/Zealotch/Aether-Sleep/actions)
@@ -6,7 +6,7 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square)](https://github.com/Zealotch/Aether-Sleep)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 
-A lightweight, reliable Windows desktop power timer & smart workload monitor built with **Python**, **Eel**, and **Win32 APIs**. Schedule **Hibernate**, **Sleep**, **Shutdown**, **Lock Screen**, or **Turn Off Display** using absolute wall-clock timing or real-time system sensors.
+A lightweight, reliable Windows smart power automation utility & workload monitor built with **Python**, **Eel**, and **Win32 APIs**. Schedule **Hibernate**, **Sleep**, **Shutdown**, **Lock Screen**, or **Turn Off Display** using absolute wall-clock timing or real-time system sensors.
 
 ---
 

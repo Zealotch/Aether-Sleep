@@ -14,7 +14,7 @@
 
     const STRINGS = {
         en: {
-            app_subtitle: 'Aether Sleep Desktop Edition',
+            app_subtitle: 'Smart Power Automation',
             status_ready: 'READY',
             status_running: 'RUNNING',
             status_target_clock: 'TARGET TIME',
@@ -112,7 +112,8 @@
             copy_btn: 'Copy',
             theme_title: 'Choose Theme',
             theme_subtitle: 'Customize Aether Sleep accent color.',
-            grace_badge: 'Confirm Execution',
+            grace_badge: 'AUTO-EXECUTION IN',
+            grace_auto_hint: 'Runs automatically at 0s — no confirmation needed',
             grace_will_run: 'Computer will {action} in:',
             grace_snooze: 'Snooze +15 Minutes',
             grace_cancel: 'Cancel',
@@ -202,6 +203,44 @@
             smart_nic_label: "Adapter:",
             smart_nic_all_physical: "All Physical (Auto)",
             toast_nic_refreshed: "Network adapters updated ({n} found).",
+            exit_after_title: "Exit Aether Sleep after Sleep / Hibernate",
+            exit_after_desc: "Closes the app and tray automatically so the desktop stays clean when you wake up",
+            armed_exit_after: "Auto-Exit",
+            status_disconnected: "DISCONNECTED",
+            toast_disconnected: "Backend disconnected — please reopen Aether Sleep.",
+            tip_sidebar_settings: "Settings (Ctrl+,)",
+            tip_sidebar_insights: "Activity & Insights",
+            tip_sidebar_themes: "Themes",
+            shortcut_settings: "Open / Close Settings",
+            power_action_label: "Power Action",
+            mode_help_tip: "Compare power actions & trigger modes",
+            mode_popover_title: "Mode Guide",
+            mode_popover_actions: "Power Actions",
+            mode_popover_triggers: "Trigger Modes",
+            mode_cmp_hibernate: "— Saves open apps to disk, 0% battery, slower wake.",
+            mode_cmp_sleep: "— Keeps session in RAM, low power, instant wake.",
+            mode_cmp_shutdown: "— Closes all apps and fully powers off PC.",
+            mode_cmp_timer: "— Runs after a countdown or at an exact clock time.",
+            mode_cmp_smart: "— Waits until CPU, GPU, Network, Battery, or App is idle.",
+            mode_sum_hibernate_timer: "Saves session to disk (0% battery) · Runs when timer ends",
+            mode_sum_hibernate_smart: "Monitors system activity · Hibernates automatically when idle",
+            mode_sum_sleep_timer: "Low-power RAM standby (instant wake) · Runs when timer ends",
+            mode_sum_sleep_smart: "Monitors system activity · Sleeps automatically when idle",
+            mode_sum_shutdown_timer: "Closes all apps & powers off PC · Runs when timer ends",
+            mode_sum_shutdown_smart: "Monitors system activity · Shuts down automatically when idle",
+            hibernate_unavail_tip: "Hibernate is disabled in Windows (enable via: powercfg /h on)",
+            hibernate_unavail_summary: "Hibernate is disabled in Windows — enable via powercfg /h on",
+            pill_tip_grace: "Click to adjust Grace Period in Settings",
+            pill_tip_fade: "Click to adjust Audio Fade-Out in Settings",
+            pill_tip_wake: "Click to adjust Auto-Wake Alarm in Settings",
+            pill_tip_topmost: "Click to adjust Always on Top in Settings",
+            pill_tip_dryrun: "Dry-Run active — click to open Settings and disable",
+            pill_tip_exit_on: "Auto-Exit is ON — click to toggle off",
+            pill_tip_exit_off: "Auto-Exit is OFF — click to toggle on",
+            pill_tip_exit_locked: "Auto-Exit cannot be changed while executing",
+            armed_exit_after_off: "Auto-Exit: Off",
+            toast_exit_after_on: "Auto-Exit enabled — app will close after Sleep/Hibernate.",
+            toast_exit_after_off: "Auto-Exit disabled — app will stay in tray.",
         },
         zh: {
             app_subtitle: 'Aether Sleep 桌面版',
@@ -1758,7 +1797,8 @@
             copy_btn: 'Salin',
             theme_title: 'Pilih Tema',
             theme_subtitle: 'Sesuaikan warna aksen Aether Sleep.',
-            grace_badge: 'Konfirmasi Eksekusi',
+            grace_badge: 'EKSEKUSI OTOMATIS DALAM',
+            grace_auto_hint: 'Berjalan otomatis saat 0d — tidak perlu konfirmasi',
             grace_will_run: 'Komputer akan {action} dalam:',
             grace_snooze: 'Snooze +15 Menit',
             grace_cancel: 'Batalkan',
@@ -1848,6 +1888,44 @@
             smart_nic_label: "Adapter:",
             smart_nic_all_physical: "Semua Fisik (Otomatis)",
             toast_nic_refreshed: "Daftar adapter jaringan diperbarui ({n} ditemukan).",
+            exit_after_title: "Tutup Aether Sleep setelah Sleep / Hibernate",
+            exit_after_desc: "Otomatis keluar dari aplikasi & tray agar layar bersih saat laptop menyala lagi",
+            armed_exit_after: "Auto-Keluar",
+            status_disconnected: "TERPUTUS",
+            toast_disconnected: "Koneksi ke backend terputus — silakan buka kembali Aether Sleep.",
+            tip_sidebar_settings: "Pengaturan (Ctrl+,)",
+            tip_sidebar_insights: "Aktivitas & Wawasan",
+            tip_sidebar_themes: "Tema",
+            shortcut_settings: "Buka / Tutup Pengaturan",
+            power_action_label: "Aksi Daya",
+            mode_help_tip: "Bandingkan aksi daya & mode pemicu",
+            mode_popover_title: "Panduan Mode",
+            mode_popover_actions: "Aksi Daya",
+            mode_popover_triggers: "Mode Pemicu",
+            mode_cmp_hibernate: "— Simpan aplikasi ke disk, 0% baterai, bangun lebih lama.",
+            mode_cmp_sleep: "— Simpan sesi di RAM, daya rendah, bangun instan.",
+            mode_cmp_shutdown: "— Tutup semua aplikasi dan matikan PC sepenuhnya.",
+            mode_cmp_timer: "— Jalan setelah hitung mundur atau di jam tertentu.",
+            mode_cmp_smart: "— Tunggu sampai CPU, GPU, Jaringan, Baterai, atau App idle.",
+            mode_sum_hibernate_timer: "Simpan sesi ke disk (0% baterai) · Jalan saat timer habis",
+            mode_sum_hibernate_smart: "Pantau aktivitas sistem · Hibernate otomatis saat idle",
+            mode_sum_sleep_timer: "Standby RAM hemat daya (bangun instan) · Jalan saat timer habis",
+            mode_sum_sleep_smart: "Pantau aktivitas sistem · Sleep otomatis saat idle",
+            mode_sum_shutdown_timer: "Tutup semua aplikasi & matikan PC · Jalan saat timer habis",
+            mode_sum_shutdown_smart: "Pantau aktivitas sistem · Shutdown otomatis saat idle",
+            hibernate_unavail_tip: "Hibernate nonaktif di Windows (aktifkan via: powercfg /h on)",
+            hibernate_unavail_summary: "Hibernate nonaktif di Windows — aktifkan via powercfg /h on",
+            pill_tip_grace: "Klik untuk mengatur Masa Jeda di Pengaturan",
+            pill_tip_fade: "Klik untuk mengatur Audio Fade-Out di Pengaturan",
+            pill_tip_wake: "Klik untuk mengatur Alarm Auto-Wake di Pengaturan",
+            pill_tip_topmost: "Klik untuk mengatur Selalu di Atas di Pengaturan",
+            pill_tip_dryrun: "Dry-Run aktif — klik untuk membuka Pengaturan & matikan",
+            pill_tip_exit_on: "Auto-Keluar AKTIF — klik untuk mematikan",
+            pill_tip_exit_off: "Auto-Keluar NONAKTIF — klik untuk mengaktifkan",
+            pill_tip_exit_locked: "Auto-Keluar tidak dapat diubah saat sedang mengeksekusi",
+            armed_exit_after_off: "Auto-Keluar: Off",
+            toast_exit_after_on: "Auto-Keluar aktif — aplikasi akan tutup setelah Sleep/Hibernate.",
+            toast_exit_after_off: "Auto-Keluar nonaktif — aplikasi tetap berjalan di tray.",
         },
     };
 
@@ -1877,19 +1955,11 @@
         document.querySelectorAll('[data-i18n-title]').forEach(el => {
             el.title = t(el.dataset.i18nTitle);
         });
-        // Update custom select option labels and active trigger display
-        const actionKeys = ['hibernate', 'sleep', 'shutdown', 'lock', 'display_off'];
-        document.querySelectorAll('#action-select-container .custom-select-option').forEach(opt => {
-            const val = opt.dataset.value || '';
-            const modeKey = val.endsWith('_smart') ? 'mode_smart' : 'mode_timer';
-            const base = val.replace('_timer', '').replace('_smart', '');
-            if (actionKeys.includes(base)) {
-                opt.textContent = `${t('act_' + base)} (${t(modeKey)})`;
-            }
+        document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
+            const label = t(el.dataset.i18nTooltip);
+            el.dataset.tooltip = label;
+            el.setAttribute('aria-label', label);
         });
-        const selAct = document.querySelector('#action-select-container .custom-select-option.selected');
-        const actTrig = document.querySelector('#action-select-container .custom-select-trigger span');
-        if (selAct && actTrig) actTrig.textContent = selAct.textContent;
 
         document.querySelectorAll('#smart-type-container .custom-select-option').forEach(opt => {
             const v = opt.dataset.value || '';

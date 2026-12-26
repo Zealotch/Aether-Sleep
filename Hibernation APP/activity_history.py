@@ -1,4 +1,4 @@
-"""Penyimpanan riwayat aktivitas lokal untuk Power Timer."""
+"""Local activity history and lifetime statistics storage for Aether Sleep."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Aether Sleep — Desktop Power Timer & Smart Trigger Orchestrator."""
+"""Aether Sleep — Smart Windows Power Automation Orchestrator."""
 
 import ctypes
 from datetime import datetime
@@ -68,7 +68,12 @@ def get_schedule_file():
     return _storage.get_schedule_file(get_data_dir())
 
 
+_notify_seq = 0
+
+
 def show_notification(title, message):
+    global _notify_seq
+    _notify_seq += 1
     _window.show_notification(title, message, data_dir_fn=get_data_dir)
 
 
@@ -100,11 +105,18 @@ def show_window():
     _window.show_window(eel)
 
 
+def close_app_window():
+    return _window.close_app_window()
+
+
 state = SchedulerStateMachine()
 state_lock = threading.Lock()
 shutdown_event = threading.Event()
 _state_dirty = threading.Event()
 _show_requested = threading.Event()
+_suppress_close_shutdown = threading.Event()
+_close_shutdown_timer = None
+_close_timer_lock = threading.Lock()
 wake_timer_handle = None
 _monotonic = time.monotonic
 telemetry = TelemetryCollector(
@@ -217,7 +229,78 @@ def request_shutdown():
         single_instance.signal_event()
 
 
+def wait_for_wake_timer(handle, target_dt=None):
+    """Wait until the Windows waitable wake timer signals (or shutdown_event is set)."""
+    if not handle:
+        return True
+    kernel32 = ctypes.windll.kernel32
+    WAIT_OBJECT_0 = 0x00000000
+    WAIT_TIMEOUT = 0x00000102
+    while not shutdown_event.is_set():
+        res = kernel32.WaitForSingleObject(handle, 500)
+        if res == WAIT_OBJECT_0:
+            return True
+        if res != WAIT_TIMEOUT:
+            return False
+        if target_dt is not None and datetime.now() >= target_dt:
+            return True
+    return False
+
+
+def _flush_logs():
+    for handler in logger.handlers:
+        try:
+            handler.flush()
+        except Exception:
+            pass
+
+
+def handle_window_close(page, sockets, delay_secs=1.5):
+    """Safe Eel close_callback: avoids killing backend on page reload, active execution, or pending Auto-Wake."""
+    global _close_shutdown_timer
+    if _storage.get_setting(get_data_dir(), "minimizeTray", True):
+        return
+    if _suppress_close_shutdown.is_set():
+        logger.info("Window closed while teardown/auto-wake suppression is active; keeping backend alive")
+        return
+    with state_lock:
+        if state.phase == SchedulerPhase.EXECUTING or wake_timer_handle is not None:
+            logger.info("Window closed during execution/auto-wake; keeping backend alive")
+            return
+
+    def _deferred_check():
+        if shutdown_event.is_set() or _suppress_close_shutdown.is_set():
+            return
+        if _storage.get_setting(get_data_dir(), "minimizeTray", True):
+            return
+        with state_lock:
+            if state.phase == SchedulerPhase.EXECUTING or wake_timer_handle is not None:
+                return
+        ws_list = getattr(eel, "_websockets", None) or []
+        if len(ws_list) == 0:
+            logger.info("UI window closed with minimizeTray=False; requesting clean shutdown")
+            request_shutdown()
+
+    with _close_timer_lock:
+        if _close_shutdown_timer is not None:
+            _close_shutdown_timer.cancel()
+        if delay_secs <= 0:
+            _close_shutdown_timer = None
+            _deferred_check()
+        else:
+            timer = threading.Timer(delay_secs, _deferred_check)
+            timer.daemon = True
+            _close_shutdown_timer = timer
+            timer.start()
+
+
 def cleanup_resources():
+    global _close_shutdown_timer
+    with _close_timer_lock:
+        if _close_shutdown_timer is not None:
+            _close_shutdown_timer.cancel()
+            _close_shutdown_timer = None
+    _suppress_close_shutdown.clear()
     telemetry.set_monitoring_active(False)
     with state_lock:
         _close_wake_timer_unlocked()
@@ -361,6 +444,9 @@ def background_timer_loop():
 
     def trigger_action(action_to_exec, extra_cfg, is_dry_run=False):
         nonlocal keep_awake_active
+        exit_after_action = bool(_storage.get_setting(get_data_dir(), "exitAfterAction", False))
+        should_auto_exit = exit_after_action and action_to_exec in ("sleep", "hibernate")
+
         with state_lock:
             entered, _ = state.begin_executing()
             if not entered:
@@ -376,7 +462,11 @@ def background_timer_loop():
         if is_dry_run:
             activity_history.add_history(f"DRY-RUN: {_tr('hist_execute', action=label)}", "execute", action_to_exec)
             logger.info("DRY-RUN: Simulated scheduled action: %s", action_to_exec)
-            show_notification("Aether Sleep (Dry-Run)", f"Simulated {label} — no OS power action executed.")
+            notif_msg = f"Simulated {label} — no OS power action executed."
+            if should_auto_exit:
+                logger.info("DRY-RUN: Would exit Aether Sleep after %s", action_to_exec)
+                notif_msg = f"Simulated {label} — DRY-RUN: Would exit Aether Sleep after {action_to_exec}."
+            show_notification("Aether Sleep (Dry-Run)", notif_msg)
             with state_lock:
                 was_grace = state.finish_execution(True, dry_run=True)
             if was_grace:
@@ -385,16 +475,49 @@ def background_timer_loop():
             _mark_state_dirty()
             return
 
+        if action_to_exec == "hibernate" and not is_hibernate_allowed():
+            msg = _tr("notif_hib_unavail_body")
+            logger.error("Preflight failed before %s: %s", action_to_exec, msg)
+            show_notification(_tr("notif_hib_unavail_title"), msg)
+            with state_lock:
+                was_grace = state.finish_execution(False, dry_run=False)
+            if was_grace:
+                _restore_topmost_preference()
+            audio_fade.restore()
+            _mark_state_dirty()
+            return
+
         has_wake_timer = False
+        wake_target_dt = None
+        my_wake_handle = None
         if action_to_exec in ("sleep", "hibernate") and extra_cfg.get("wake_time"):
-            target_dt = parse_wake_time(extra_cfg.get("wake_time"))
-            if target_dt:
-                has_wake_timer = set_wake_timer(target_dt)
+            wake_target_dt = parse_wake_time(extra_cfg.get("wake_time"))
+            if wake_target_dt:
+                has_wake_timer = set_wake_timer(wake_target_dt)
+                if has_wake_timer:
+                    with state_lock:
+                        my_wake_handle = wake_timer_handle
 
         activity_history.add_history(_tr("hist_execute", action=label), "execute", action_to_exec)
-        logger.info("Executing scheduled action: %s (auto_wake=%s)", action_to_exec, has_wake_timer)
+        logger.info(
+            "Executing scheduled action: %s (auto_wake=%s, exit_after=%s)",
+            action_to_exec,
+            has_wake_timer,
+            should_auto_exit,
+        )
+        _flush_logs()
+
+        _mark_state_dirty()
+        if should_auto_exit:
+            _suppress_close_shutdown.set()
+            close_app_window()
+            if "--test" not in sys.argv:
+                time.sleep(0.25)
+        elif "--test" not in sys.argv and action_to_exec in ("hibernate", "sleep", "shutdown"):
+            time.sleep(0.25)
 
         success = False
+        notify_before = _notify_seq
         try:
             success = bool(execute_os_action(action_to_exec))
         except Exception as e:
@@ -402,23 +525,60 @@ def background_timer_loop():
             show_notification(_tr("notif_exec_fail_title"), _tr("notif_exec_fail_body", action=action_to_exec, err=e))
             success = False
         finally:
-            if has_wake_timer:
+            defer_wake_exit = bool(success and should_auto_exit and has_wake_timer)
+            if has_wake_timer and not defer_wake_exit:
                 with state_lock:
                     _close_wake_timer_unlocked()
             with state_lock:
                 was_grace = state.finish_execution(success, dry_run=False)
-            if was_grace:
+            if was_grace and not (success and should_auto_exit):
                 _restore_topmost_preference()
             _mark_state_dirty()
 
         if not success:
+            _suppress_close_shutdown.clear()
             logger.error("Scheduled action %s failed; safely returned to IDLE", action_to_exec)
+            if should_auto_exit:
+                logger.warning("Auto-exit aborted because %s failed", action_to_exec)
+                if _notify_seq == notify_before:
+                    show_notification(
+                        _tr("notif_exec_fail_title"),
+                        _tr("notif_exec_fail_body", action=action_to_exec, err="Action failed; auto-exit aborted."),
+                    )
             audio_fade.restore()
             return
 
         if action_to_exec == "shutdown":
+            _suppress_close_shutdown.clear()
+            request_shutdown()
+        elif defer_wake_exit:
+            def _post_wake_exit_worker():
+                try:
+                    woke = wait_for_wake_timer(my_wake_handle, wake_target_dt)
+                    audio_fade.restore(retry_on_resume=True)
+                    with state_lock:
+                        still_mine = wake_timer_handle == my_wake_handle
+                        user_rearmed = state.is_active
+                        if still_mine:
+                            _close_wake_timer_unlocked()
+                    _suppress_close_shutdown.clear()
+                    if woke and still_mine and not user_rearmed and not shutdown_event.is_set():
+                        logger.info("Auto-Wake completed; exiting Aether Sleep (exitAfterAction=True)")
+                        _flush_logs()
+                        request_shutdown()
+                except Exception as exc:
+                    _suppress_close_shutdown.clear()
+                    logger.error("Post-wake auto-exit watcher failed: %s", exc)
+
+            threading.Thread(target=_post_wake_exit_worker, daemon=True, name="PostWakeAutoExit").start()
+        elif should_auto_exit:
+            audio_fade.restore(retry_on_resume=False)
+            _suppress_close_shutdown.clear()
+            logger.info("Action %s succeeded; auto-exiting Aether Sleep (exitAfterAction=True)", action_to_exec)
+            _flush_logs()
             request_shutdown()
         else:
+            _suppress_close_shutdown.clear()
             audio_fade.restore(retry_on_resume=True)
 
     def begin_grace_or_execute(action_to_exec, extra_cfg, g_secs, is_dry_run=False):
@@ -530,7 +690,7 @@ def background_timer_loop():
                                 state.notified_1min = True
 
                         total_secs = max(0, int(diff))
-                        _set_tray_title(f"{total_secs // 60:02d}:{total_secs % 60:02d} - Power Timer")
+                        _set_tray_title(f"{total_secs // 60:02d}:{total_secs % 60:02d} · Aether Sleep")
 
                         if extra_config.get("fade_out"):
                             fade_secs = float(extra_config.get("fade_duration_minutes", 5) or 5) * 60.0
@@ -667,8 +827,7 @@ def main():
     tray_controller.start()
 
     def close_callback(page, sockets):
-        if not _storage.get_setting(get_data_dir(), "minimizeTray", True):
-            request_shutdown()
+        handle_window_close(page, sockets)
 
     start_minimized = "--minimized" in sys.argv
     try:

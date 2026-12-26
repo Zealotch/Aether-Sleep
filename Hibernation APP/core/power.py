@@ -240,13 +240,17 @@ def execute_os_action(action, notify_fn=None, lang="en"):
                 logger.error(msg)
                 _notify(tr(lang, "notif_hib_unavail_title"), msg)
                 return False
-            res = subprocess.run(
-                ["shutdown", "/h"],
-                capture_output=True,
-                text=True,
-                timeout=5.0,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
+            try:
+                res = subprocess.run(
+                    ["shutdown", "/h"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5.0,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+            except subprocess.TimeoutExpired:
+                logger.info("shutdown /h returned after system resume (TimeoutExpired treated as success)")
+                return True
             if res.returncode != 0:
                 detail = (res.stderr or res.stdout or "").strip() or f"exit code {res.returncode}"
                 logger.error("shutdown /h failed (rc=%s): %s", res.returncode, detail)
@@ -341,11 +345,17 @@ def set_autostart(enable, script_path, winreg_mod=None):
         with wr.OpenKey(wr.HKEY_CURRENT_USER, AUTOSTART_REG_PATH, 0, wr.KEY_SET_VALUE) as key:
             if enable:
                 wr.SetValueEx(key, AUTOSTART_VALUE_NAME, 0, wr.REG_SZ, build_autostart_command(script_path))
+                for legacy_name in ("Power Timer", "PowerTimer"):
+                    try:
+                        wr.DeleteValue(key, legacy_name)
+                    except FileNotFoundError:
+                        pass
             else:
-                try:
-                    wr.DeleteValue(key, AUTOSTART_VALUE_NAME)
-                except FileNotFoundError:
-                    pass
+                for val_name in (AUTOSTART_VALUE_NAME, "Power Timer", "PowerTimer"):
+                    try:
+                        wr.DeleteValue(key, val_name)
+                    except FileNotFoundError:
+                        pass
         logger.info("Autostart set to %s", bool(enable))
         return {"status": "success", "enabled": bool(enable)}
     except Exception as e:

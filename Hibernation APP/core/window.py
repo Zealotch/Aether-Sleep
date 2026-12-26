@@ -45,7 +45,7 @@ def show_notification(title, message, data_dir_fn=None):
 
 APP_WINDOW_CLASS = "Chrome_WidgetWin_1"
 APP_BROWSER_EXES = frozenset({"chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe"})
-EXACT_APP_TITLE = "Power Timer - Aether Sleep"
+EXACT_APP_TITLE = "Aether Sleep"
 _BROWSER_TAB_SUFFIXES = (
     " - Google Chrome",
     " - Microsoft Edge",
@@ -55,9 +55,7 @@ _BROWSER_TAB_SUFFIXES = (
     " - Opera",
 )
 _APP_DYNAMIC_TITLE_PATTERNS = (
-    re.compile(r"^\d{2}:\d{2}(?::\d{2})? - Power Timer$"),
-    re.compile(r"^\(\d+s\) .+ - Aether Sleep$"),
-    re.compile(r"^.+ \(\d{2}:\d{2}\) - Aether Sleep$"),
+    re.compile(r"^.+ · Aether Sleep$"),
 )
 
 
@@ -167,6 +165,24 @@ def minimize_window():
     hwnd = get_hwnd()
     if hwnd:
         ctypes.windll.user32.ShowWindow(hwnd, 6)
+
+
+WM_CLOSE = 0x0010
+
+
+def close_app_window():
+    """Send WM_CLOSE strictly to Aether Sleep's own app-mode HWND (never normal browser tabs)."""
+    try:
+        hwnd = get_hwnd()
+        if not hwnd:
+            return False
+        ok = bool(ctypes.windll.user32.PostMessageW(wintypes.HWND(hwnd), WM_CLOSE, 0, 0))
+        if not ok:
+            logger.warning("PostMessageW(WM_CLOSE) failed for HWND %s", hwnd)
+        return ok
+    except Exception as e:
+        logger.warning("Failed closing app window: %s", e)
+        return False
 
 
 class _FLASHWINFO(ctypes.Structure):

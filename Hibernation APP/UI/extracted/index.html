@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Power Timer - Aether Sleep</title>
+    <title>Aether Sleep</title>
     <link rel="icon" type="image/x-icon" href="/icon.ico">
     <script type="text/javascript" src="/eel.js"></script>
     <link rel="stylesheet" href="fonts.css">
@@ -19,13 +19,13 @@
 
     <!-- Header Controls -->
     <div class="aether-sidebar-actions">
-        <button id="menu-btn" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Settings & Extras" data-i18n-title="title_menu">
+        <button id="menu-btn" type="button" class="sidebar-rail-btn glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" data-tooltip="Settings" data-i18n-tooltip="tip_sidebar_settings" aria-label="Settings">
             <span class="material-symbols-outlined text-[20px]">menu</span>
         </button>
-        <button id="history-btn" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Insights & Diagnostics" data-i18n-title="title_insights">
+        <button id="history-btn" type="button" class="sidebar-rail-btn glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" data-tooltip="Activity & Insights" data-i18n-tooltip="tip_sidebar_insights" aria-label="Activity & Insights">
             <span class="material-symbols-outlined text-[20px]">bar_chart</span>
         </button>
-        <button id="btn-theme" class="glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" title="Change Theme" data-i18n-title="title_theme">
+        <button id="btn-theme" type="button" class="sidebar-rail-btn glass-panel-1 hover:text-primary transition-all flex items-center justify-center hover:border-primary/50 text-on-surface-variant" data-tooltip="Themes" data-i18n-tooltip="tip_sidebar_themes" aria-label="Themes">
             <span class="material-symbols-outlined text-[20px]">palette</span>
         </button>
     </div>
@@ -78,7 +78,7 @@
             <div class="settings-group">
                 <div class="settings-group-title" data-i18n="settings_group_power">Power &amp; Safety</div>
                 <div class="settings-card">
-                    <div class="settings-row">
+                    <div id="setting-row-grace" class="settings-row">
                         <div class="settings-row-head">
                             <div class="settings-row-label">
                                 <span class="settings-icon-badge"><span class="material-symbols-outlined">hourglass_top</span></span>
@@ -97,7 +97,7 @@
                         </div>
                     </div>
 
-                    <div class="settings-row">
+                    <div id="setting-row-fade" class="settings-row">
                         <div class="settings-row-head">
                             <div class="settings-row-label">
                                 <span class="settings-icon-badge"><span class="material-symbols-outlined">volume_down</span></span>
@@ -116,7 +116,7 @@
                         </div>
                     </div>
 
-                    <div class="settings-row">
+                    <div id="setting-row-dryrun" class="settings-row">
                         <div class="settings-row-head">
                             <div class="settings-row-label">
                                 <span class="settings-icon-badge"><span class="material-symbols-outlined">science</span></span>
@@ -130,7 +130,21 @@
                         <p class="settings-item-desc" data-i18n="dryrun_desc">Simulates execution end-to-end without shutting down, sleeping, or hibernating your PC.</p>
                     </div>
 
-                    <div class="settings-row">
+                    <div id="setting-row-exit-after" class="settings-row">
+                        <div class="settings-row-head">
+                            <div class="settings-row-label">
+                                <span class="settings-icon-badge"><span class="material-symbols-outlined">logout</span></span>
+                                <span class="settings-item-title" data-i18n="exit_after_title">Exit Aether Sleep after Sleep / Hibernate</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                                <input type="checkbox" id="exit-after-action-toggle" class="sr-only peer">
+                                <div class="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-fixed-dim"></div>
+                            </label>
+                        </div>
+                        <p class="settings-item-desc" data-i18n="exit_after_desc">Closes the app and tray automatically so the desktop stays clean when you wake up</p>
+                    </div>
+
+                    <div id="setting-row-wake" class="settings-row">
                         <div class="settings-row-head">
                             <div class="settings-row-label">
                                 <span class="settings-icon-badge"><span class="material-symbols-outlined">alarm</span></span>
@@ -165,7 +179,7 @@
                         </div>
                         <p class="settings-item-desc" data-i18n="tray_desc">Keeps the app running in the System Tray when the window is closed.</p>
                     </div>
-                    <div class="settings-row">
+                    <div id="setting-row-topmost" class="settings-row">
                         <div class="settings-row-head">
                             <div class="settings-row-label">
                                 <span class="settings-icon-badge"><span class="material-symbols-outlined">push_pin</span></span>
@@ -238,6 +252,10 @@
                             <div class="shortcut-row">
                                 <span data-i18n="shortcut_enter">Start from input field</span>
                                 <span class="kbd-chip" dir="ltr">Enter</span>
+                            </div>
+                            <div class="shortcut-row">
+                                <span data-i18n="shortcut_settings">Open / Close Settings</span>
+                                <span class="kbd-chip" dir="ltr">Ctrl + ,</span>
                             </div>
                             <div class="shortcut-row">
                                 <span data-i18n="shortcut_esc">Close modal / Minimize</span>
@@ -359,10 +377,10 @@
     <div class="flex flex-col items-center justify-center flex-1">
         <div class="mb-4 text-center w-full flex flex-col items-center gap-2">
             <div>
-                <h1 class="font-headline-md text-[32px] text-primary tracking-wide">Power Timer</h1>
-                <p class="text-on-surface-variant mt-1 text-[13px]" data-i18n="app_subtitle">Aether Sleep Desktop Edition</p>
+                <h1 class="font-headline-md text-[32px] text-primary tracking-wide">Aether Sleep</h1>
+                <p class="text-on-surface-variant mt-1 text-[13px]" data-i18n="app_subtitle">Smart Power Automation</p>
             </div>
-            <div id="dry-run-banner" class="dry-run-banner hidden" role="button" tabindex="0">
+            <div id="dry-run-banner" class="dry-run-banner hidden" role="button" tabindex="0" title="Dry-Run active — click to open Settings and disable" data-i18n-title="pill_tip_dryrun">
                 <span class="material-symbols-outlined text-[15px]">science</span>
                 <span data-i18n="dryrun_banner">DRY-RUN ACTIVE — No OS power action will execute</span>
             </div>
@@ -380,7 +398,7 @@
                 <span class="font-label-caps text-[12px] text-primary-fixed-dim mt-2 tracking-widest uppercase opacity-80 text-center" style="max-width: 240px;" id="status-label" data-i18n="status_ready">READY</span>
             </div>
         </div>
-        <div id="armed-modifiers" class="armed-modifiers" role="button" tabindex="0"></div>
+        <div id="armed-modifiers" class="armed-modifiers"></div>
     </div>
 
     <!-- Right Side: Controls Area -->
@@ -401,6 +419,18 @@
                 <button type="button" id="cancel-save-profile" class="text-on-surface-variant hover:text-white">✕</button>
             </div>
             <div id="profile-chips"></div>
+        </div>
+
+        <!-- Trigger Selector (Timer vs Smart Trigger) -->
+        <div id="trigger-segmented" class="trigger-segmented" role="tablist" aria-label="Trigger Mode">
+            <button type="button" class="trigger-seg-btn active" data-trigger="timer" role="tab" aria-selected="true">
+                <span class="material-symbols-outlined">schedule</span>
+                <span data-i18n="mode_timer">Timer</span>
+            </button>
+            <button type="button" class="trigger-seg-btn" data-trigger="smart" role="tab" aria-selected="false">
+                <span class="material-symbols-outlined">bolt</span>
+                <span data-i18n="mode_smart">Smart Trigger</span>
+            </button>
         </div>
 
         <!-- Timer Sub-Mode Switcher (Duration vs Target Clock) -->
@@ -437,30 +467,8 @@
             <p id="target-clock-preview" class="text-[11px] text-on-surface-variant/70 text-center" data-i18n="target_clock_hint">Click the time above to choose a target.</p>
         </div>
 
-        <!-- Action Selection & Smart Trigger -->
-        <div class="w-full flex flex-col" style="gap: 12px;">
-            <div class="relative w-full custom-select-container" id="action-select-container">
-                <input type="hidden" id="action-select" value="hibernate_timer">
-                <div class="custom-select-trigger" id="action-select-trigger">
-                    <span>Hibernate (Timer)</span>
-                    <span class="material-symbols-outlined text-[18px]">expand_more</span>
-                </div>
-                <div class="custom-select-options shadow-lg" style="max-height: 220px; overflow-y: auto;">
-                    <div class="custom-select-option selected" data-value="hibernate_timer">Hibernate (Timer)</div>
-                    <div class="custom-select-option" data-value="hibernate_smart">Hibernate (Smart Trigger)</div>
-                    <div class="custom-select-option" data-value="sleep_timer">Sleep (Timer)</div>
-                    <div class="custom-select-option" data-value="sleep_smart">Sleep (Smart Trigger)</div>
-                    <div class="custom-select-option" data-value="shutdown_timer">Shutdown (Timer)</div>
-                    <div class="custom-select-option" data-value="shutdown_smart">Shutdown (Smart Trigger)</div>
-                    <div class="custom-select-option" data-value="lock_timer">Lock Screen (Timer)</div>
-                    <div class="custom-select-option" data-value="lock_smart">Lock Screen (Smart Trigger)</div>
-                    <div class="custom-select-option" data-value="display_off_timer">Turn Off Display (Timer)</div>
-                    <div class="custom-select-option" data-value="display_off_smart">Turn Off Display (Smart Trigger)</div>
-                </div>
-            </div>
-
-            <!-- Smart Trigger Panel -->
-            <div id="smart-trigger-panel" class="w-full bg-[#1E293B]/30 border border-primary-fixed-dim/30 rounded-lg hidden flex-col gap-3" style="padding: 14px 16px;">
+        <!-- Smart Trigger Panel -->
+        <div id="smart-trigger-panel" class="w-full bg-[#1E293B]/30 border border-primary-fixed-dim/30 rounded-lg hidden flex-col gap-3" style="padding: 14px 16px;">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary-fixed-dim text-[16px]">memory</span>
@@ -569,6 +577,52 @@
                     </div>
                 </div>
             </div>
+
+        <!-- Power Action Selector (Zero Scroll) + Mode Summary & Comparison Popover -->
+        <div class="mode-selector-block" id="mode-selector-block">
+            <input type="hidden" id="action-select" value="hibernate_timer">
+            <div class="mode-section-head">
+                <span class="mode-section-label" data-i18n="power_action_label">Power Action</span>
+                <button type="button" id="mode-help-btn" class="aether-help-btn" aria-expanded="false" aria-controls="mode-info-popover" title="Compare power actions and trigger modes" data-i18n-title="mode_help_tip">
+                    <span class="material-symbols-outlined">help</span>
+                </button>
+            </div>
+            <div id="power-action-selector" class="power-action-grid" role="radiogroup" aria-label="Power Action">
+                <button type="button" class="power-action-btn active" data-action="hibernate" role="radio" aria-checked="true">
+                    <span class="material-symbols-outlined">ac_unit</span>
+                    <span data-i18n="act_hibernate">Hibernate</span>
+                </button>
+                <button type="button" class="power-action-btn" data-action="sleep" role="radio" aria-checked="false">
+                    <span class="material-symbols-outlined">bedtime</span>
+                    <span data-i18n="act_sleep">Sleep</span>
+                </button>
+                <button type="button" class="power-action-btn" data-action="shutdown" role="radio" aria-checked="false">
+                    <span class="material-symbols-outlined">power_settings_new</span>
+                    <span data-i18n="act_shutdown">Shutdown</span>
+                </button>
+            </div>
+            <p id="mode-summary-text" class="mode-summary-line">Saves session to disk (0% battery) · Runs when timer ends</p>
+
+            <!-- Compact Mode Comparison Popover -->
+            <div id="mode-info-popover" class="mode-info-popover" role="dialog" aria-hidden="true">
+                <div class="mode-popover-head">
+                    <span class="mode-popover-title" data-i18n="mode_popover_title">Mode Guide</span>
+                    <button type="button" id="mode-popover-close" class="mode-popover-close" aria-label="Close">
+                        <span class="material-symbols-outlined text-[15px]">close</span>
+                    </button>
+                </div>
+                <div class="mode-popover-section">
+                    <span class="mode-popover-subhead" data-i18n="mode_popover_actions">Power Actions</span>
+                    <div class="mode-popover-row"><strong data-i18n="act_hibernate">Hibernate</strong><span data-i18n="mode_cmp_hibernate">— Saves open apps to disk, 0% battery, slower wake.</span></div>
+                    <div class="mode-popover-row"><strong data-i18n="act_sleep">Sleep</strong><span data-i18n="mode_cmp_sleep">— Keeps session in RAM, low power, instant wake.</span></div>
+                    <div class="mode-popover-row"><strong data-i18n="act_shutdown">Shutdown</strong><span data-i18n="mode_cmp_shutdown">— Closes all apps and fully powers off PC.</span></div>
+                </div>
+                <div class="mode-popover-section">
+                    <span class="mode-popover-subhead" data-i18n="mode_popover_triggers">Trigger Modes</span>
+                    <div class="mode-popover-row"><strong data-i18n="mode_timer">Timer</strong><span data-i18n="mode_cmp_timer">— Runs after a countdown or at an exact clock time.</span></div>
+                    <div class="mode-popover-row"><strong data-i18n="mode_smart">Smart Trigger</strong><span data-i18n="mode_cmp_smart">— Waits until CPU, GPU, Network, Battery, or App is idle.</span></div>
+                </div>
+            </div>
         </div>
 
         <!-- Keep Awake Toggle -->
@@ -576,7 +630,7 @@
             <input type="checkbox" id="keep-awake" class="aether-checkbox" checked onclick="event.stopPropagation()">
             <label class="text-[13px] text-on-surface-variant cursor-pointer select-none transition-colors duration-300 group-hover:text-white flex items-center justify-between gap-2 flex-1 leading-snug" onclick="event.stopPropagation(); document.getElementById('keep-awake').click();">
                 <span data-i18n="keep_awake_label">Prevent Windows auto-sleep while waiting</span>
-                <span class="material-symbols-outlined text-[16px] cursor-help opacity-75 flex-shrink-0" title="Keeps Windows awake so idle sleep does not interrupt the active timer." data-i18n-title="keep_awake_tip">help</span>
+                <span class="material-symbols-outlined aether-help-icon cursor-help flex-shrink-0" title="Keeps Windows awake so idle sleep does not interrupt the active timer." data-i18n-title="keep_awake_tip">help</span>
             </label>
         </div>
 
@@ -598,7 +652,7 @@
     <div class="glass-panel-2 rounded-3xl p-6 flex flex-col items-center gap-4 shadow-2xl" style="width: 390px; max-width: 92vw; border: 1px solid rgba(248, 113, 113, 0.45); background: rgba(15, 23, 42, 0.96);">
         <div class="flex items-center gap-2" style="color: #fbbf24;">
             <span class="material-symbols-outlined text-[24px]">warning</span>
-            <span class="text-xs uppercase tracking-widest font-semibold" data-i18n="grace_badge">Confirm Execution</span>
+            <span class="text-xs uppercase tracking-widest font-semibold" data-i18n="grace_badge">AUTO-EXECUTION IN</span>
         </div>
         <div id="grace-dry-run-banner" class="grace-dry-run-banner hidden" data-i18n="grace_dryrun_banner">DRY-RUN MODE: Action will be simulated only (no shutdown/sleep).</div>
         <p id="grace-action-label" class="text-sm text-white text-center font-semibold">Computer will Hibernate in:</p>
@@ -606,6 +660,7 @@
         <div class="w-full rounded-full overflow-hidden" style="height: 6px; background: rgba(255,255,255,0.1);">
             <div id="grace-progress-bar" style="height: 100%; width: 100%; background: var(--c-primary-fixed-dim, #00dbe9); transition: width 0.35s linear;"></div>
         </div>
+        <p class="text-[11px] text-on-surface-variant/75 text-center" data-i18n="grace_auto_hint">Runs automatically at 0s — no confirmation needed</p>
         <div class="w-full flex flex-col gap-2 mt-2">
             <button type="button" id="grace-snooze-btn" class="grace-btn-primary w-full rounded-full bg-button-gradient text-white font-semibold tracking-wide hover:scale-[1.02] transition-transform" data-i18n="grace_snooze">
                 Snooze +15 Minutes

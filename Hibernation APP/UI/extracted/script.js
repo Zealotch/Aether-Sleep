@@ -12,6 +12,12 @@
     const customMinutesInput = document.getElementById('custom-minutes');
     const addPresetBtn = document.getElementById('add-preset-btn');
     const actionSelect = document.getElementById('action-select');
+    const triggerSegmented = document.getElementById('trigger-segmented');
+    const powerActionSelector = document.getElementById('power-action-selector');
+    const modeSummaryText = document.getElementById('mode-summary-text');
+    const modeHelpBtn = document.getElementById('mode-help-btn');
+    const modeInfoPopover = document.getElementById('mode-info-popover');
+    const modePopoverClose = document.getElementById('mode-popover-close');
     const keepAwakeCheck = document.getElementById('keep-awake');
 
     const smartTriggerPanel = document.getElementById('smart-trigger-panel');
@@ -64,6 +70,7 @@
     const particlesToggle = document.getElementById('particles-toggle');
     const graceToggle = document.getElementById('grace-toggle');
     const dryRunToggle = document.getElementById('dry-run-toggle');
+    const exitAfterActionToggle = document.getElementById('exit-after-action-toggle');
     const dryRunBanner = document.getElementById('dry-run-banner');
     const autostartToggle = document.getElementById('autostart-toggle');
     const languageSelect = document.getElementById('language-select');
@@ -88,11 +95,101 @@
     let activeThemeRgb = '0, 219, 233';
     let timerSubMode = 'duration';
     let gpuAvailable = true;
+    let hibernateAllowed = true;
+    let currentBackendStatus = 'idle';
     let graceSoundPlayed = false;
     let graceSeconds = 30;
     let fadeDurationMinutes = 5;
     let sensorPreviewTimer = null;
     let activeFallbackTimer = null;
+    const SUPPORTED_POWER_ACTIONS = ['hibernate', 'sleep', 'shutdown'];
+
+    function parseActionMode(rawVal) {
+        const val = String(rawVal || 'hibernate_timer');
+        const trigger = val.endsWith('_smart') ? 'smart' : 'timer';
+        const base = val.replace(/_(timer|smart)$/, '');
+        const action = SUPPORTED_POWER_ACTIONS.includes(base) ? base : 'hibernate';
+        return { action, trigger };
+    }
+
+    function updateModeSummary() {
+        if (!modeSummaryText) return;
+        const { action, trigger } = parseActionMode(actionSelect.value);
+        if (action === 'hibernate' && !hibernateAllowed) {
+            modeSummaryText.textContent = t('hibernate_unavail_summary');
+            modeSummaryText.classList.add('is-warn');
+            return;
+        }
+        modeSummaryText.classList.remove('is-warn');
+        modeSummaryText.textContent = t(`mode_sum_${action}_${trigger}`);
+    }
+
+    function applyHibernateCapUI() {
+        if (!powerActionSelector) return;
+        const hibBtn = powerActionSelector.querySelector('[data-action="hibernate"]');
+        if (hibBtn) {
+            hibBtn.classList.toggle('is-unavailable', !hibernateAllowed);
+            hibBtn.title = hibernateAllowed ? '' : t('hibernate_unavail_tip');
+            hibBtn.setAttribute('aria-disabled', hibernateAllowed ? 'false' : 'true');
+        }
+        updateModeSummary();
+    }
+
+    function setSplitMode(action, trigger, opts = {}) {
+        const act = SUPPORTED_POWER_ACTIONS.includes(action) ? action : 'hibernate';
+        const trig = trigger === 'smart' ? 'smart' : 'timer';
+        const combined = `${act}_${trig}`;
+        actionSelect.value = combined;
+
+        if (triggerSegmented) {
+            triggerSegmented.querySelectorAll('.trigger-seg-btn').forEach(btn => {
+                const on = btn.dataset.trigger === trig;
+                btn.classList.toggle('active', on);
+                btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+        }
+        if (powerActionSelector) {
+            powerActionSelector.querySelectorAll('.power-action-btn').forEach(btn => {
+                const on = btn.dataset.action === act;
+                btn.classList.toggle('active', on);
+                btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+        }
+        updateModeSummary();
+        if (opts.sync !== false) syncActionUI(combined);
+        if (opts.persist) AetherAPI.updateSettings({ lastAction: combined });
+    }
+
+    function applyActionValue(rawVal, persist = false) {
+        const { action, trigger } = parseActionMode(rawVal);
+        setSplitMode(action, trigger, { persist, sync: true });
+    }
+
+    function setModePopoverOpen(open) {
+        if (!modeInfoPopover) return;
+        const next = !!open;
+        modeInfoPopover.classList.toggle('open', next);
+        modeInfoPopover.setAttribute('aria-hidden', next ? 'false' : 'true');
+        if (modeHelpBtn) modeHelpBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+
+    function isModePopoverOpen() {
+        return !!(modeInfoPopover && modeInfoPopover.classList.contains('open'));
+    }
+
+    function openSettingsAt(rowId) {
+        if (!extraPanel) return;
+        extraPanel.classList.add('drawer-open');
+        if (!rowId) return;
+        const row = document.getElementById(rowId);
+        if (!row) return;
+        setTimeout(() => {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.remove('settings-row-highlight');
+            void row.offsetWidth;
+            row.classList.add('settings-row-highlight');
+        }, 70);
+    }
 
     function formatActionName(baseAction) {
         const key = 'act_' + (baseAction || 'hibernate');
@@ -156,9 +253,9 @@
         }
         displayTimer.innerText = timeStr;
         if (targetTime && targetTime !== 'smart' && targetTime !== 'grace') {
-            document.title = `${timeStr} - Power Timer`;
+            document.title = `${timeStr} · Aether Sleep`;
         } else {
-            document.title = 'Power Timer - Aether Sleep';
+            document.title = 'Aether Sleep';
         }
     }
 
@@ -458,47 +555,95 @@
     function renderArmedModifiers() {
         if (!armedModifiersEl) return;
         armedModifiersEl.innerHTML = '';
-        armedModifiersEl.title = t('armed_tip');
         const pills = [];
         if (graceToggle && graceToggle.checked) {
-            pills.push(t('armed_grace', { secs: graceSeconds }));
+            pills.push({
+                text: t('armed_grace', { secs: graceSeconds }),
+                title: t('pill_tip_grace'),
+                onClick: () => openSettingsAt('setting-row-grace'),
+            });
         }
         if (fadeoutToggle && fadeoutToggle.checked) {
-            pills.push(t('armed_fade', { mins: fadeDurationMinutes }));
+            pills.push({
+                text: t('armed_fade', { mins: fadeDurationMinutes }),
+                title: t('pill_tip_fade'),
+                onClick: () => openSettingsAt('setting-row-fade'),
+            });
         }
         const wakeVal = (autowakeTrigger && autowakeTrigger.dataset.value) ? autowakeTrigger.dataset.value : '';
         if (wakeVal) {
-            pills.push(t('armed_wake', { time: wakeVal }));
+            pills.push({
+                text: t('armed_wake', { time: wakeVal }),
+                title: t('pill_tip_wake'),
+                onClick: () => openSettingsAt('setting-row-wake'),
+            });
         }
         if (topmostToggle && topmostToggle.checked) {
-            pills.push({ text: t('armed_topmost'), warn: false });
+            pills.push({
+                text: t('armed_topmost'),
+                title: t('pill_tip_topmost'),
+                onClick: () => openSettingsAt('setting-row-topmost'),
+            });
         }
         if (dryRunToggle && dryRunToggle.checked) {
-            pills.push({ text: t('armed_dryrun'), warn: true });
+            pills.push({
+                text: t('armed_dryrun'),
+                warn: true,
+                title: t('pill_tip_dryrun'),
+                onClick: () => openSettingsAt('setting-row-dryrun'),
+            });
         }
-        if (pills.length === 0) {
-            const emptyPill = document.createElement('span');
-            emptyPill.className = 'armed-pill armed-pill-muted';
-            emptyPill.textContent = t('armed_none');
-            armedModifiersEl.appendChild(emptyPill);
-            return;
+        if (exitAfterActionToggle) {
+            const exitOn = !!exitAfterActionToggle.checked;
+            const locked = currentBackendStatus === 'executing';
+            pills.push({
+                text: exitOn ? t('armed_exit_after') : t('armed_exit_after_off'),
+                muted: !exitOn,
+                locked,
+                title: locked ? t('pill_tip_exit_locked') : (exitOn ? t('pill_tip_exit_on') : t('pill_tip_exit_off')),
+                onClick: async () => {
+                    if (currentBackendStatus === 'executing') return;
+                    const nextVal = !exitAfterActionToggle.checked;
+                    exitAfterActionToggle.checked = nextVal;
+                    renderArmedModifiers();
+                    try {
+                        await AetherAPI.updateSettings({ exitAfterAction: nextVal });
+                        showToast(nextVal ? t('toast_exit_after_on') : t('toast_exit_after_off'), 'info');
+                    } catch (e) {
+                        exitAfterActionToggle.checked = !nextVal;
+                        renderArmedModifiers();
+                        showToast('Failed to update Auto-Exit setting.', 'error');
+                    }
+                },
+            });
         }
         pills.forEach(item => {
-            const isObj = typeof item === 'object';
-            const text = isObj ? item.text : item;
-            const warn = isObj && item.warn;
-            const pill = document.createElement('span');
-            pill.className = warn ? 'armed-pill armed-pill-warn' : 'armed-pill';
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            let cls = 'armed-pill';
+            if (item.warn) cls += ' armed-pill-warn';
+            else if (item.muted) cls += ' armed-pill-muted';
+            if (item.locked) cls += ' is-locked';
+            pill.className = cls;
+            pill.disabled = !!item.locked;
+            if (item.title) pill.title = item.title;
+
             const dot = document.createElement('span');
             dot.className = 'armed-pill-dot';
-            if (warn) {
+            if (item.warn) {
                 dot.style.background = '#fbbf24';
                 dot.style.boxShadow = '0 0 8px rgba(251, 191, 36, 0.75)';
             }
             const lbl = document.createElement('span');
-            lbl.textContent = text;
+            lbl.textContent = item.text;
             pill.appendChild(dot);
             pill.appendChild(lbl);
+            pill.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (item.locked) return;
+                AetherAudio.click();
+                if (typeof item.onClick === 'function') item.onClick();
+            });
             armedModifiersEl.appendChild(pill);
         });
     }
@@ -527,9 +672,15 @@
         if (combNetVal) combNetVal.disabled = disabled;
         if (tabDuration) tabDuration.disabled = disabled;
         if (tabClock) tabClock.disabled = disabled;
+        if (triggerSegmented) {
+            triggerSegmented.querySelectorAll('.trigger-seg-btn').forEach(b => { b.disabled = disabled; });
+        }
+        if (powerActionSelector) {
+            powerActionSelector.querySelectorAll('.power-action-btn').forEach(b => { b.disabled = disabled; });
+        }
         if (window.AetherProfiles) AetherProfiles.setDisabled(disabled);
 
-        ['action-select-container', 'smart-type-container', 'timer-mode-tabs', 'target-clock-trigger'].forEach(id => {
+        ['trigger-segmented', 'power-action-selector', 'smart-type-container', 'timer-mode-tabs', 'target-clock-trigger'].forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
             el.classList.toggle('opacity-50', disabled);
@@ -571,7 +722,7 @@
         }
         graceModal.classList.remove('hidden');
         graceModal.classList.add('flex');
-        document.title = `(${rem}s) ${label} - Aether Sleep`;
+        document.title = `(${rem}s) ${label} · Aether Sleep`;
     }
 
     function syncActiveStateFallback() {
@@ -605,9 +756,66 @@
         } else {
             setDuration(currentMinutes, false);
         }
-        document.title = 'Power Timer - Aether Sleep';
+        document.title = 'Aether Sleep';
         syncSensorPreviewPolling();
         syncActiveStateFallback();
+    }
+
+    const RELOAD_GUARD_KEY = 'aether_ws_reload_guard';
+    const RELOAD_MAX_ATTEMPTS = 2;
+    const RELOAD_WINDOW_MS = 30000;
+    const RELOAD_COOLDOWN_MS = 5000;
+
+    function readReloadGuard() {
+        try {
+            const raw = sessionStorage.getItem(RELOAD_GUARD_KEY);
+            if (!raw) return { count: 0, lastAt: 0 };
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed.lastAt !== 'number') return { count: 0, lastAt: 0 };
+            if (Date.now() - parsed.lastAt > RELOAD_WINDOW_MS) return { count: 0, lastAt: 0 };
+            return { count: Number(parsed.count) || 0, lastAt: parsed.lastAt };
+        } catch (e) {
+            return { count: 0, lastAt: 0 };
+        }
+    }
+
+    function clearReloadGuard() {
+        try { sessionStorage.removeItem(RELOAD_GUARD_KEY); } catch (e) {}
+    }
+
+    function canAttemptAutoReload() {
+        const g = readReloadGuard();
+        if (g.count >= RELOAD_MAX_ATTEMPTS) return false;
+        if (g.lastAt && (Date.now() - g.lastAt) < RELOAD_COOLDOWN_MS) return false;
+        return true;
+    }
+
+    function recordReloadAttempt() {
+        try {
+            const g = readReloadGuard();
+            sessionStorage.setItem(RELOAD_GUARD_KEY, JSON.stringify({
+                count: g.count + 1,
+                lastAt: Date.now(),
+            }));
+        } catch (e) {}
+    }
+
+    let disconnectHandling = false;
+    async function handleBackendDisconnect() {
+        if (disconnectHandling) return;
+        disconnectHandling = true;
+        hideGraceModal();
+        resetUiToIdle();
+        statusLabel.innerText = t('status_disconnected');
+        const alive = await AetherAPI.checkBackendAlive();
+        if (alive && canAttemptAutoReload()) {
+            recordReloadAttempt();
+            window.location.reload();
+            return;
+        }
+        statusLabel.innerText = t('status_disconnected');
+        showToast(t('toast_disconnected'), 'error');
+        setTimeout(() => { disconnectHandling = false; }, 3000);
     }
 
     function startCountdownTimer() {
@@ -632,7 +840,13 @@
 
     function applyBackendState(state) {
         if (!state) return;
+        const prevStatus = currentBackendStatus;
+        currentBackendStatus = state.status || 'idle';
+        if ((prevStatus === 'executing') !== (currentBackendStatus === 'executing')) {
+            renderArmedModifiers();
+        }
         if (state.status === 'idle') {
+            hideGraceModal();
             if (targetTime) resetUiToIdle();
             return;
         }
@@ -651,6 +865,11 @@
             showGraceModal(baseAction, state.grace_remaining, state.grace_total, !!state.dry_run);
             syncSensorPreviewPolling();
             syncActiveStateFallback();
+            return;
+        }
+        if (state.status === 'executing') {
+            hideGraceModal();
+            statusLabel.innerText = 'EXECUTING...';
             return;
         }
         hideGraceModal();
@@ -713,20 +932,20 @@
                 const sStr = `${String(sm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
                 displayTimer.innerText = `SNOOZE`;
                 statusLabel.innerText = `COOLDOWN ${sStr} · ${t('status_smart_trigger')}`;
-                document.title = `SNOOZE (${sStr}) - Aether Sleep`;
+                document.title = `SNOOZE (${sStr}) · Aether Sleep`;
             } else if (sd.type === 'process') {
                 displayTimer.innerText = sd.is_idle ? t('proc_done') : `${t('proc_active')} (${Math.round(sd.current_value)})`;
                 statusLabel.innerText = sd.is_idle ? `IDLE: ${timeStr}` : `${sd.process_name || 'PROC'} | RESET: ${timeStr}`;
-                document.title = `${sd.is_idle ? 'IDLE' : t('proc_active')} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+                document.title = `${sd.is_idle ? 'IDLE' : t('proc_active')} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) · Aether Sleep`;
             } else if (sd.type === 'combined') {
                 displayTimer.innerText = sd.is_idle ? t('all_idle') : `${Math.round(sd.current_value)}% OK`;
                 statusLabel.innerText = `${sd.summary || 'MULTI'} | ${sd.is_idle ? 'IDLE' : 'BUSY'} ${timeStr}`;
-                document.title = `MULTI ${sd.is_idle ? 'IDLE' : 'BUSY'} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+                document.title = `MULTI ${sd.is_idle ? 'IDLE' : 'BUSY'} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) · Aether Sleep`;
             } else {
                 const unit = sd.type === 'network' ? ' KB/s' : '%';
                 displayTimer.innerText = `${sd.current_value}${unit}`;
                 statusLabel.innerText = sd.is_idle ? `IDLE: ${timeStr}` : `BUSY (>${sd.threshold}${unit}) | RESET: ${timeStr}`;
-                document.title = `${sd.current_value}${unit} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) - Aether Sleep`;
+                document.title = `${sd.current_value}${unit} (${String(idleM).padStart(2, '0')}:${String(idleS).padStart(2, '0')}) · Aether Sleep`;
             }
             const pct = sd.duration > 0 ? Math.min(1.0, sd.consecutive_idle / sd.duration) : 0;
             ring.style.strokeDashoffset = 880 - (880 * pct);
@@ -737,7 +956,10 @@
         try {
             const state = await AetherAPI.getState();
             applyBackendState(state);
-        } catch (e) {}
+        } catch (e) {
+            const graceOpen = !!(graceModal && !graceModal.classList.contains('hidden'));
+            if (targetTime || graceOpen) handleBackendDisconnect();
+        }
     }
 
     async function handleSnooze(minutes = 15) {
@@ -773,9 +995,10 @@
                 showToast(t('toast_snoozed', { mins: minutes }), 'info');
             } else {
                 showToast((res && res.message) || 'Snooze failed.', 'error');
+                await resyncFromBackend();
             }
         } catch (e) {
-            showToast('Failed to reach backend for Snooze.', 'error');
+            await handleBackendDisconnect();
         }
     }
 
@@ -946,13 +1169,8 @@
             if (combGpuCheck) { combGpuCheck.checked = false; combGpuCheck.disabled = true; }
             if (combGpuVal) combGpuVal.disabled = true;
         }
-        if (caps.hibernate_allowed === false) {
-            document.querySelectorAll('#action-select-container .custom-select-option').forEach(opt => {
-                if (opt.dataset.value && opt.dataset.value.startsWith('hibernate')) {
-                    opt.title = 'Hibernate is disabled in Windows (enable via: powercfg /h on)';
-                }
-            });
-        }
+        hibernateAllowed = caps.hibernate_allowed !== false;
+        applyHibernateCapUI();
     }
 
     function getCurrentProfileSnapshot() {
@@ -986,8 +1204,7 @@
     function applyProfile(p) {
         if (!p || targetTime) return;
         const actVal = p.action_value || 'hibernate_timer';
-        selectCustomOption('action-select-container', actionSelect, actVal);
-        actionSelect.dispatchEvent(new Event('change'));
+        applyActionValue(actVal, true);
 
         if (p.timer_sub_mode === 'clock' && p.target_clock && targetClockTrigger) {
             targetClockTrigger.dataset.value = p.target_clock;
@@ -1027,6 +1244,8 @@
             autowakeTrigger.dataset.value = p.wake_time || '';
             autowakeTrigger.innerText = p.wake_time || '--:--';
         }
+        updateDynamicSettingsLabels();
+        renderArmedModifiers();
         showToast(t('toast_routine_applied', { name: p.name }), 'info');
     }
 
@@ -1048,6 +1267,7 @@
 
         if (graceToggle) graceToggle.checked = s.gracePeriod !== false;
         if (dryRunToggle) dryRunToggle.checked = !!s.dryRun;
+        if (exitAfterActionToggle) exitAfterActionToggle.checked = !!s.exitAfterAction;
         syncDryRunUI();
         const gs = parseInt(s.graceSeconds, 10);
         graceSeconds = [15, 30, 60].includes(gs) ? gs : 30;
@@ -1071,10 +1291,6 @@
         if (['hibernate', 'sleep', 'shutdown', 'lock', 'display_off'].includes(lastAction)) {
             lastAction = `${lastAction}_timer`;
         }
-        if (!selectCustomOption('action-select-container', actionSelect, lastAction)) {
-            const firstOpt = document.querySelector('#action-select-container .custom-select-option');
-            if (firstOpt) selectCustomOption('action-select-container', actionSelect, firstOpt.dataset.value);
-        }
         if (s.lastDurationMinutes !== undefined && s.lastDurationMinutes !== null) {
             const parsedLast = parseInt(s.lastDurationMinutes, 10);
             if (!Number.isNaN(parsedLast) && parsedLast >= 1 && parsedLast <= 10080) {
@@ -1087,7 +1303,7 @@
             if (!Number.isNaN(parsedCust) && parsedCust >= 1) currentMinutes = parsedCust;
         }
         keepAwakeCheck.checked = s.keepAwake !== false;
-        syncActionUI(actionSelect.value);
+        applyActionValue(lastAction, false);
         updateDynamicSettingsLabels();
         renderArmedModifiers();
     }
@@ -1132,6 +1348,7 @@
     async function initialize() {
         try {
             const boot = await AetherAPI.getBootstrap();
+            clearReloadGuard();
             const s = (boot && boot.settings) ? boot.settings : {};
             const appVer = (boot && boot.app_version) ? boot.app_version : '2.0.0';
             window.__AETHER_VERSION__ = appVer;
@@ -1153,9 +1370,7 @@
             if (existing) {
                 keepAwakeCheck.checked = !!existing.prevent_sleep;
                 const fullVal = `${existing.action}_${existing.mode === 'smart' ? 'smart' : 'timer'}`;
-                if (selectCustomOption('action-select-container', actionSelect, fullVal)) {
-                    actionSelect.dispatchEvent(new Event('change'));
-                }
+                applyActionValue(fullVal, false);
                 if (existing.mode === 'smart' && existing.smart_config) {
                     const st = existing.smart_config.type || 'network';
                     selectCustomOption('smart-type-container', smartType, st);
@@ -1233,10 +1448,50 @@
         syncSensorPreviewPolling();
     }
 
-    actionSelect.addEventListener('change', (e) => {
-        const val = e.target.value;
-        AetherAPI.updateSettings({ lastAction: val });
-        syncActionUI(val);
+    if (triggerSegmented) {
+        triggerSegmented.querySelectorAll('.trigger-seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (targetTime) return;
+                AetherAudio.click();
+                const { action } = parseActionMode(actionSelect.value);
+                setSplitMode(action, btn.dataset.trigger, { persist: true });
+            });
+        });
+    }
+    if (powerActionSelector) {
+        powerActionSelector.querySelectorAll('.power-action-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (targetTime) return;
+                AetherAudio.click();
+                const act = btn.dataset.action;
+                const { trigger } = parseActionMode(actionSelect.value);
+                setSplitMode(act, trigger, { persist: true });
+                if (act === 'hibernate' && !hibernateAllowed) {
+                    showToast(t('hibernate_unavail_tip'), 'info');
+                }
+            });
+        });
+    }
+    if (modeHelpBtn) {
+        modeHelpBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AetherAudio.click();
+            setModePopoverOpen(!isModePopoverOpen());
+        });
+    }
+    if (modePopoverClose) {
+        modePopoverClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            AetherAudio.click();
+            setModePopoverOpen(false);
+        });
+    }
+    document.addEventListener('click', (e) => {
+        if (isModePopoverOpen() &&
+            modeInfoPopover && !modeInfoPopover.contains(e.target) &&
+            (!modeHelpBtn || !modeHelpBtn.contains(e.target))) {
+            setModePopoverOpen(false);
+        }
     });
 
     smartType.addEventListener('change', () => syncSmartTypeUI(smartType.value));
@@ -1288,20 +1543,13 @@
         dryRunBanner.addEventListener('click', (e) => {
             e.stopPropagation();
             AetherAudio.click();
-            extraPanel.classList.add('drawer-open');
+            openSettingsAt('setting-row-dryrun');
         });
-    }
-    if (armedModifiersEl) {
-        armedModifiersEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-            AetherAudio.click();
-            extraPanel.classList.add('drawer-open');
-        });
-        armedModifiersEl.addEventListener('keydown', (e) => {
+        dryRunBanner.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 AetherAudio.click();
-                extraPanel.classList.add('drawer-open');
+                openSettingsAt('setting-row-dryrun');
             }
         });
     }
@@ -1341,6 +1589,12 @@
             renderArmedModifiers();
         });
     }
+    if (exitAfterActionToggle) {
+        exitAfterActionToggle.addEventListener('change', () => {
+            AetherAPI.updateSettings({ exitAfterAction: exitAfterActionToggle.checked });
+            renderArmedModifiers();
+        });
+    }
     if (languageSelect && window.AetherI18n) {
         AetherI18n.populateSelect(languageSelect);
         languageSelect.addEventListener('change', () => {
@@ -1362,6 +1616,7 @@
             }
             AetherProfiles.render();
             updateDynamicSettingsLabels();
+            applyHibernateCapUI();
             renderArmedModifiers();
             if (smartProcessSelect && smartProcessSelect.options.length > 0) {
                 smartProcessSelect.options[0].textContent = t('smart_process_pick');
@@ -1453,17 +1708,28 @@
     if (graceSnoozeBtn) graceSnoozeBtn.addEventListener('click', () => handleSnooze(15));
     if (graceCancelBtn) {
         graceCancelBtn.addEventListener('click', async () => {
-            await AetherAPI.cancelTask();
-            AetherAudio.cancel();
-            resetUiToIdle();
-            showToast(t('toast_cancelled'), 'info');
+            try {
+                await AetherAPI.cancelTask();
+                AetherAudio.cancel();
+                resetUiToIdle();
+                showToast(t('toast_cancelled'), 'info');
+            } catch (e) {
+                await handleBackendDisconnect();
+            }
         });
     }
     if (graceExecBtn) {
         graceExecBtn.addEventListener('click', async () => {
             AetherAudio.click();
-            await AetherAPI.executeGraceNow();
-            hideGraceModal();
+            try {
+                const res = await AetherAPI.executeGraceNow();
+                hideGraceModal();
+                if (res && res.status !== 'success') {
+                    await resyncFromBackend();
+                }
+            } catch (e) {
+                await handleBackendDisconnect();
+            }
         });
     }
 
@@ -1595,16 +1861,31 @@
         AetherParticles.sync();
         syncSensorPreviewPolling();
         syncActiveStateFallback();
-        if (!document.hidden) resyncFromBackend();
+        if (!document.hidden) {
+            if (!AetherAPI.isConnected()) handleBackendDisconnect();
+            else resyncFromBackend();
+        }
     });
-    window.addEventListener('focus', () => resyncFromBackend());
+    window.addEventListener('focus', () => {
+        if (!AetherAPI.isConnected()) handleBackendDisconnect();
+        else resyncFromBackend();
+    });
 
     document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',') {
+            e.preventDefault();
+            AetherAudio.click();
+            setModePopoverOpen(false);
+            extraPanel.classList.toggle('drawer-open');
+            return;
+        }
         if (e.key === 'Escape') {
             if (graceModal && !graceModal.classList.contains('hidden')) {
                 if (graceCancelBtn) graceCancelBtn.click();
             } else if (AetherClockPicker.isOpen()) {
                 AetherClockPicker.close();
+            } else if (isModePopoverOpen()) {
+                setModePopoverOpen(false);
             } else if (AetherModals.isThemeOpen()) {
                 AetherModals.closeTheme();
             } else if (AetherModals.isHistoryOpen()) {
@@ -1627,6 +1908,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
         AetherAPI.onBackendState(applyBackendState);
+        AetherAPI.onDisconnect(() => handleBackendDisconnect());
         AetherParticles.init('particle-canvas');
         AetherClockPicker.init();
         AetherModals.init({
@@ -1639,7 +1921,6 @@
             onApply: applyProfile,
             showToast,
         });
-        setupCustomSelect('action-select');
         setupCustomSelect('smart-type');
         initialize();
     });

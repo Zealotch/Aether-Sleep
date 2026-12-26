@@ -194,6 +194,7 @@ class AetherIPC:
         app = self._app
         data_dir = app.get_data_dir()
         settings = _storage.get_all_settings(data_dir)
+        settings.setdefault("exitAfterAction", False)
         nics = _list_network_interfaces(psutil_mod=app.psutil)
         valid_nic_ids = {n["id"] for n in nics}
         saved_nic = str(settings.get("networkInterface") or ALL_PHYSICAL_INTERFACE).strip()
@@ -472,6 +473,8 @@ class AetherIPC:
                     return res
                 updated.append("autostart")
                 continue
+            if k == "exitAfterAction":
+                v = bool(v)
             if _storage.save_setting(data_dir, k, v):
                 updated.append(k)
                 if k == "isTopmost":

@@ -241,8 +241,19 @@ ipc.cancel_task()
 assert ipc.schedule_task({"minutes": 0, "action": "sleep", "mode": "timer", "target_clock": "25:99"})["status"] == "error"
 print("   PASS: Target clock scheduled and validated cleanly.")
 
-# Test 11: Grace Period + Snooze + Execute Now
-print("11. Testing Pre-Action Grace Period, Snooze +15m, and Execute Now:")
+# Test 11: Grace Period + Cancel + Snooze + Execute Now (never locked)
+print("11. Testing Pre-Action Grace Period: Cancel, Snooze +15m, and Execute Now:")
+actions_executed.clear()
+execution_state_calls.clear()
+with main.state_lock:
+    main.state.arm_timer("sleep", datetime.now() + timedelta(seconds=1), 1, prevent_sleep=True, grace_seconds=10)
+time.sleep(2.2)
+assert ipc.get_state()["phase"] == "grace" and len(actions_executed) == 0
+assert ipc.cancel_task()["status"] == "success"
+assert ipc.get_state()["phase"] == "idle"
+time.sleep(1.3)
+assert len(actions_executed) == 0 and any(c[0] == ES_CONTINUOUS for c in execution_state_calls)
+
 actions_executed.clear()
 with main.state_lock:
     main.state.arm_timer("sleep", datetime.now() + timedelta(seconds=1), 1, prevent_sleep=True, grace_seconds=5)
@@ -260,8 +271,8 @@ time.sleep(2.2)
 assert ipc.get_state()["phase"] == "grace"
 assert ipc.execute_grace_now()["status"] == "success"
 time.sleep(0.8)
-assert len(actions_executed) == 1
-print("   PASS: Grace Period, Snooze +15m, and Execute Now verified.")
+assert len(actions_executed) == 1 and ipc.get_state()["phase"] == "idle"
+print("   PASS: Grace Period Cancel, Snooze +15m, and Execute Now all verified without locking.")
 
 # Test 12: Process Watcher Smart Trigger
 print("12. Testing Process Watcher Smart Trigger:")
@@ -634,8 +645,12 @@ pre_exec_checks = []
 
 
 def mock_failing_exec(action):
+    lock_free = main.state_lock.acquire(blocking=False)
+    if lock_free:
+        main.state_lock.release()
     pre_exec_checks.append({
         "phase": main.state.phase,
+        "lock_free": lock_free,
         "schedule_exists": os.path.exists(main.get_schedule_file()),
         "es_released": any(c[0] == ES_CONTINUOUS for c in execution_state_calls),
     })
@@ -652,6 +667,7 @@ with main.state_lock:
 time.sleep(2.0)
 assert len(pre_exec_checks) == 1
 assert pre_exec_checks[0]["phase"] == SchedulerPhase.EXECUTING
+assert pre_exec_checks[0]["lock_free"] is True, "FAIL: state_lock was STILL HELD while execute_os_action ran!"
 assert pre_exec_checks[0]["schedule_exists"] is False and pre_exec_checks[0]["es_released"] is True
 assert main.state.phase == SchedulerPhase.IDLE and main.state.last_abort_reason == "action_failed"
 
@@ -803,16 +819,16 @@ print("   PASS: Zero IDLE polling and >5s auto-pause verified.")
 
 # Test 39: Strict HWND matcher (rejects normal browser tabs & IDEs)
 print("39. Testing core.window.is_app_window() strict HWND matcher:")
-assert is_app_window("Power Timer - Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is True
-assert is_app_window("12:34 - Power Timer", "Chrome_WidgetWin_1", "msedge.exe") is True
-assert is_app_window("(25s) Hibernate - Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is True
-assert is_app_window("Power Timer - Aether Sleep - Google Chrome", "Chrome_WidgetWin_1", "chrome.exe") is False
+assert is_app_window("Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is True
+assert is_app_window("29:45 · Aether Sleep", "Chrome_WidgetWin_1", "msedge.exe") is True
+assert is_app_window("(10s) Hibernate · Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is True
+assert is_app_window("Monitoring · Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is True
+assert is_app_window("Aether Sleep - Google Chrome", "Chrome_WidgetWin_1", "chrome.exe") is False
 assert is_app_window("Zealotch/Aether-Sleep - Google Chrome", "Chrome_WidgetWin_1", "chrome.exe") is False
-assert is_app_window("Something Random - Aether Sleep", "Chrome_WidgetWin_1", "chrome.exe") is False
-assert is_app_window("Power Timer - Aether Sleep", "Chrome_WidgetWin_1", "code.exe") is False
+assert is_app_window("Aether Sleep", "Chrome_WidgetWin_1", "code.exe") is False
 print("   PASS: Strict HWND matcher accepts app-mode window and rejects browser tabs & IDEs.")
 
-# Test 40: core.power Hibernate (shutdown /h), Shutdown, and Sleep (SeShutdownPrivilege)
+# Test 40: core.power Hibernate (shutdown /h), TimeoutExpired post-resume success, Shutdown, and Sleep
 print("40. Testing core.power Hibernate, Shutdown, and Sleep:")
 subproc_calls = []
 orig_sub_run = _core_power.subprocess.run
@@ -825,6 +841,8 @@ assert _core_power.execute_os_action("hibernate") is True
 assert subproc_calls[-1][0] == ["shutdown", "/h"] and subproc_calls[-1][1].get("creationflags") == _sp.CREATE_NO_WINDOW
 assert _core_power.execute_os_action("shutdown") is True
 assert subproc_calls[-1][0] == ["shutdown", "/s", "/t", "0"] and subproc_calls[-1][1].get("creationflags") == _sp.CREATE_NO_WINDOW
+_core_power.subprocess.run = lambda cmd, **kw: (_ for _ in ()).throw(_sp.TimeoutExpired(cmd=cmd, timeout=5.0))
+assert _core_power.execute_os_action("hibernate") is True
 _core_power.subprocess.run = lambda cmd, **kw: SimpleNamespace(returncode=5, stdout="", stderr="Access is denied.")
 assert _core_power.execute_os_action("hibernate") is False
 priv_called = [0]
@@ -844,8 +862,192 @@ for removed_name in ("schedule", "cancel", "snooze", "get_current_state", "get_b
     assert not hasattr(main, removed_name), f"FAIL: Legacy shim still exists on main: {removed_name}"
 print("   PASS: All legacy endpoints & shims cleanly removed from main.py.")
 
-# Test 42: Graceful shutdown exits background thread cleanly & cleanup_resources succeeds
-print("42. Testing graceful shutdown via request_shutdown():")
+# Test 42: exitAfterAction=True + Hibernate/Sleep success -> closes app HWND & triggers shutdown
+print("42. Testing exitAfterAction=True + Hibernate success & close_callback guard:")
+assert ipc.get_bootstrap()["settings"]["exitAfterAction"] is False
+assert ipc.update_settings({"exitAfterAction": True, "minimizeTray": False})["status"] == "success"
+assert ipc.get_bootstrap()["settings"]["exitAfterAction"] is True
+event_seq = []
+shutdown_reqs = []
+orig_close_win = main.close_app_window
+orig_req_shutdown = main.request_shutdown
+orig_exec_42 = main.execute_os_action
+orig_hib_42 = main.is_hibernate_allowed
+main.is_hibernate_allowed = lambda: True
+
+
+def _mock_close_win_42():
+    event_seq.append("close_hwnd")
+    main.handle_window_close("index.html", [], delay_secs=0)
+    return True
+
+
+def _mock_exec_42(action):
+    event_seq.append(f"exec:{action}")
+    assert len(shutdown_reqs) == 0, "FAIL: close_callback prematurely triggered shutdown before execute_os_action"
+    return True
+
+
+main.close_app_window = _mock_close_win_42
+main.execute_os_action = _mock_exec_42
+main.request_shutdown = lambda: (event_seq.append("shutdown") or shutdown_reqs.append(1))
+with main.state_lock:
+    main.state.arm_timer(
+        action="hibernate",
+        target_time=datetime.now() + timedelta(seconds=1),
+        total_duration=1,
+        prevent_sleep=True,
+        extra_config={"fade_out": False},
+        grace_seconds=0,
+        dry_run=False,
+    )
+time.sleep(2.2)
+assert event_seq == ["close_hwnd", "exec:hibernate", "shutdown"], f"FAIL: Unexpected auto-exit sequence: {event_seq}"
+assert main.state.phase == SchedulerPhase.IDLE and not main._suppress_close_shutdown.is_set()
+main.close_app_window = orig_close_win
+main.execute_os_action = orig_exec_42
+main.request_shutdown = orig_req_shutdown
+main.is_hibernate_allowed = orig_hib_42
+print("   PASS: exitAfterAction closes HWND safely without close_callback race and exits after success.")
+
+# Test 43: exitAfterAction=True + action_failed -> aborts auto-exit, stays alive, notifies error, returns to IDLE
+print("43. Testing exitAfterAction=True + action_failed aborts auto-exit:")
+fail_shutdowns = []
+fail_notifs = []
+fail_closes = []
+orig_close_43 = main.close_app_window
+orig_req_43 = main.request_shutdown
+orig_exec_43 = main.execute_os_action
+orig_notif_43 = main.show_notification
+orig_hib_43 = main.is_hibernate_allowed
+main.is_hibernate_allowed = lambda: True
+main.close_app_window = lambda: (fail_closes.append(1) or True)
+main.execute_os_action = lambda act: False
+main.request_shutdown = lambda: fail_shutdowns.append(1)
+main.show_notification = lambda title, msg: fail_notifs.append((title, msg))
+with main.state_lock:
+    main.state.arm_timer(
+        action="sleep",
+        target_time=datetime.now() + timedelta(seconds=1),
+        total_duration=1,
+        prevent_sleep=True,
+        extra_config={"fade_out": False},
+        grace_seconds=0,
+        dry_run=False,
+    )
+time.sleep(2.2)
+assert len(fail_shutdowns) == 0, "FAIL: Auto-exit must abort when action fails"
+assert len(fail_notifs) >= 1, "FAIL: Error toast notification must be sent when action fails"
+assert main.state.phase == SchedulerPhase.IDLE and main.state.last_abort_reason == "action_failed"
+assert not main._suppress_close_shutdown.is_set()
+# Also verify preflight failure does NOT close HWND
+fail_closes.clear()
+fail_notifs.clear()
+main.is_hibernate_allowed = lambda: False
+with main.state_lock:
+    main.state.arm_timer(
+        action="hibernate",
+        target_time=datetime.now() + timedelta(seconds=1),
+        total_duration=1,
+        prevent_sleep=True,
+        extra_config={"fade_out": False},
+        grace_seconds=0,
+        dry_run=False,
+    )
+time.sleep(2.2)
+assert len(fail_closes) == 0 and len(fail_shutdowns) == 0 and len(fail_notifs) >= 1
+assert main.state.phase == SchedulerPhase.IDLE and main.state.last_abort_reason == "action_failed"
+main.close_app_window = orig_close_43
+main.execute_os_action = orig_exec_43
+main.request_shutdown = orig_req_43
+main.show_notification = orig_notif_43
+main.is_hibernate_allowed = orig_hib_43
+print("   PASS: action_failed & preflight failure abort auto-exit, notify user, and return to IDLE.")
+
+# Test 44: exitAfterAction=True + dry_run=True -> does NOT close HWND and does NOT exit
+print("44. Testing exitAfterAction=True + dry_run=True guard:")
+dry_closes = []
+dry_shutdowns = []
+dry_notifs = []
+orig_close_44 = main.close_app_window
+orig_req_44 = main.request_shutdown
+orig_notif_44 = main.show_notification
+main.close_app_window = lambda: (dry_closes.append(1) or True)
+main.request_shutdown = lambda: dry_shutdowns.append(1)
+main.show_notification = lambda title, msg: dry_notifs.append((title, msg))
+with main.state_lock:
+    main.state.arm_timer(
+        action="hibernate",
+        target_time=datetime.now() + timedelta(seconds=1),
+        total_duration=1,
+        prevent_sleep=True,
+        extra_config={"fade_out": False},
+        grace_seconds=0,
+        dry_run=True,
+    )
+time.sleep(2.2)
+assert len(dry_closes) == 0, "FAIL: Dry-run must NEVER close UI window"
+assert len(dry_shutdowns) == 0, "FAIL: Dry-run must NEVER exit app"
+assert any("DRY-RUN: Would exit Aether Sleep after hibernate" in m for _, m in dry_notifs), f"FAIL: Missing dry-run auto-exit notice: {dry_notifs}"
+assert main.state.phase == SchedulerPhase.IDLE and main.state.last_abort_reason == "dry_run_completed"
+main.close_app_window = orig_close_44
+main.request_shutdown = orig_req_44
+main.show_notification = orig_notif_44
+print("   PASS: Dry-run guard skips window close and app exit while logging/notifying intent.")
+
+# Test 45: exitAfterAction=True + Auto-Wake active -> closes HWND only, stays alive until wake completes
+print("45. Testing exitAfterAction=True + Auto-Wake deferred exit:")
+wake_closes = []
+wake_shutdowns = []
+wake_gate = threading.Event()
+orig_close_45 = main.close_app_window
+orig_req_45 = main.request_shutdown
+orig_exec_45 = main.execute_os_action
+orig_set_wake_45 = main.set_wake_timer
+orig_close_wake_45 = main._close_wake_timer_unlocked
+orig_wait_wake_45 = main.wait_for_wake_timer
+orig_hib_45 = main.is_hibernate_allowed
+main.is_hibernate_allowed = lambda: True
+main.close_app_window = lambda: (wake_closes.append(1) or True)
+main.execute_os_action = lambda act: True
+main.request_shutdown = lambda: wake_shutdowns.append(1)
+main.set_wake_timer = lambda dt: (setattr(main, "wake_timer_handle", 987654) or True)
+main._close_wake_timer_unlocked = lambda: setattr(main, "wake_timer_handle", None)
+main.wait_for_wake_timer = lambda handle, target_dt=None: wake_gate.wait(timeout=5.0)
+with main.state_lock:
+    main.state.arm_timer(
+        action="hibernate",
+        target_time=datetime.now() + timedelta(seconds=1),
+        total_duration=1,
+        prevent_sleep=True,
+        extra_config={"wake_time": "07:00", "fade_out": False},
+        grace_seconds=0,
+        dry_run=False,
+    )
+time.sleep(2.2)
+assert len(wake_closes) == 1, "FAIL: Expected HWND to close before suspend with Auto-Wake"
+assert len(wake_shutdowns) == 0, "FAIL: Must NOT kill process before Auto-Wake completes"
+assert main.wake_timer_handle == 987654, "FAIL: Wake timer handle must remain alive until wake completes"
+# Simulate Eel close_callback while waiting for wake — must NOT exit!
+main.handle_window_close("index.html", [], delay_secs=0)
+assert len(wake_shutdowns) == 0, "FAIL: close_callback must not kill backend while Auto-Wake is pending"
+# Now simulate wake completion
+wake_gate.set()
+time.sleep(0.6)
+assert main.wake_timer_handle is None, "FAIL: Wake timer handle should be closed after wake completes"
+assert len(wake_shutdowns) == 1, "FAIL: Should cleanly trigger auto-exit once wake completes"
+main.close_app_window = orig_close_45
+main.execute_os_action = orig_exec_45
+main.request_shutdown = orig_req_45
+main.set_wake_timer = orig_set_wake_45
+main._close_wake_timer_unlocked = orig_close_wake_45
+main.wait_for_wake_timer = orig_wait_wake_45
+main.is_hibernate_allowed = orig_hib_45
+ipc.update_settings({"exitAfterAction": False, "minimizeTray": True})
+print("   PASS: Auto-Wake keeps backend alive until wake completes, then exits cleanly.")
+
+# Test 46: Graceful shutdown exits background thread cleanly & cleanup_resources succeeds
+print("46. Testing graceful shutdown via request_shutdown():")
 main.request_shutdown()
 bg_thread.join(timeout=3.0)
 assert not bg_thread.is_alive(), "FAIL: background_timer_loop did not exit after request_shutdown()"
@@ -853,5 +1055,5 @@ main.cleanup_resources()
 print("   PASS: background_timer_loop exited cleanly and cleanup_resources completed.")
 
 shutil.rmtree(_test_tmp_dir, ignore_errors=True)
-print("\n=== ALL 42 LEAN-IPC TESTS PASSED! ===")
+print("\n=== ALL 46 LEAN-IPC TESTS PASSED! ===")
 sys.exit(0)
