@@ -79,10 +79,10 @@ It is built for unattended workloads—such as overnight game downloads, video r
 
 ## Installation
 
-### Option A — Pre-built Release (Recommended)
+### Option A — Portable Release (`v2.0.0`, Recommended)
 1. Open the **[GitHub Releases](https://github.com/Zealotch/Aether-Sleep/releases)** page.
-2. Download the latest **v2.0.0** release package (Installer or Portable ZIP).
-3. Run the installer or extract the portable bundle and launch `AetherSleep.exe`.
+2. Download `AetherSleep-v2.0.0-win64.zip` from the **v2.0.0** release.
+3. Extract the archive and run `AetherSleep.exe`.
 
 ### Option B — Run from Source
 Requires **Windows 10 / 11 (64-bit)** and **Python 3.11+**:
