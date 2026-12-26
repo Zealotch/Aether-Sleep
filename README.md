@@ -31,6 +31,10 @@
 
 It is built for unattended workloads—such as overnight game downloads, video renders, builds, or background jobs—so your PC completes its work without Windows prematurely idle-sleeping, then powers down cleanly instead of running all night.
 
+<p align="center">
+  <img src="assets/AetherSleep_Preview.png" alt="Aether Sleep v2.0 UI Preview" width="820">
+</p>
+
 ---
 
 ## Key Features
